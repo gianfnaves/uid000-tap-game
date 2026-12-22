@@ -1,0 +1,202 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>UID-000 Tap to Married</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#050505;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>
+<body><canvas id="game"></canvas><script>
+'use strict';
+/* UID-000 — canvas game engine (Game Dev, not a landing page).
+   Approved pieces only, animated in-game: pulsing TAP heart that credits,
+   printed front/back flip, logos that present themselves and swap sides,
+   dense enchantment mist, luminescent grade frame, playable battle, celebration. */
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,DPR=1,scene='tap';
+const S={level:21,boost:12,credits:11266.03,energy:400,taps:1216,heartTap:81,combo:0,
+ flip:0,flipTarget:0,logoSwap:0,logoSwapTarget:0,logoPresent:0,heartKick:0,
+ hand:[0,1,2,3],used:[],selected:-1,played:[],rivalPlayed:[],mana:5,dice:6,diceRoll:0,
+ hpMine:100,hpRival:36,celebrate:0,lastAction:'Tap the golden heart'};
+const particles=[],floaters=[],mistPuffs=[];
+const SRC={heart:'assets/ui-heart-gold.webp',heartIcon:'assets/ui-heart-gold-icon.webp',
+ bg:'assets/bg-more.webp',battle:'assets/bg-battle.webp',album:'assets/bg-album.webp',board:'assets/board.webp',
+ carta:'assets/carta-000-obsidiana-ouro.webp',grade:'assets/grade-000.webp',frame:'assets/frame.webp',
+ logoL:'assets/logo-wednesday.webp',logoR:'assets/logo-dexter.webp',sigil:'assets/dragon-sigil-heart-heart.webp',
+ energy:'assets/energy.webp',envelope:'assets/envelope.webp',star:'assets/star.webp',trophy:'assets/trophy.webp',
+ mana:'assets/ui-battle-mana-orb.webp',dice:'assets/ui-battle-dice.webp',vs:'assets/ui-battle-vs.webp',
+ suitHeart:'assets/suit-heart.webp',suitGold:'assets/suit-gold.webp',suitSword:'assets/suit-sword.webp',suitTool:'assets/suit-tool.webp',
+ gem0:'assets/gema-obsidiana.webp',gem1:'assets/gema-safira.webp',gem2:'assets/gema-rubi.webp',gem3:'assets/gema-esmeralda.webp',gem4:'assets/gema-ametista.webp'};
+const cards=['assets/cards/img-004-d01ad12a.webp','assets/cards/img-009-1c5ebc6e.webp','assets/cards/img-010-9452f3cd.webp','assets/cards/img-011-4460ef47.webp'];
+const IMG={};let loaded=0,total=0,errors=0;
+function load(k,src){total++;const i=new Image();i.onload=()=>loaded++;i.onerror=()=>{loaded++;errors++};i.src=src;IMG[k]=i}
+Object.entries(SRC).forEach(([k,v])=>load(k,v));cards.forEach((v,i)=>load('card'+i,v));
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+const easeOut=t=>1-Math.pow(1-t,3),easeBack=t=>{const c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
+function img(k,x,y,w,h,alpha=1,rot=0){const i=IMG[k];if(!i||!i.complete||!i.naturalWidth)return false;ctx.save();ctx.globalAlpha=alpha;
+ if(rot){ctx.translate(x+w/2,y+h/2);ctx.rotate(rot);ctx.drawImage(i,-w/2,-h/2,w,h)}else ctx.drawImage(i,x,y,w,h);ctx.restore();return true}
+function imgScreen(k,x,y,w,h,alpha=1,rot=0){ctx.save();ctx.globalCompositeOperation='screen';const r=img(k,x,y,w,h,alpha,rot);ctx.restore();return r}
+function cover(k){const i=IMG[k];if(!i||!i.naturalWidth){ctx.fillStyle='#0a0714';ctx.fillRect(0,0,W,H);return}
+ const s=Math.max(W/i.naturalWidth,H/i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;
+ ctx.drawImage(i,(W-w)/2,(H-h)/2,w,h);ctx.fillStyle='rgba(0,0,0,.48)';ctx.fillRect(0,0,W,H)}
+function rr(x,y,w,h,r,fill,stroke,lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
+function txt(s,x,y,size=16,color='#fff',align='center',weight=800){ctx.font=`${weight} ${size}px system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=6;ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.shadowBlur=0}
+/* Dense enchantment mist: wide, diffuse, overflowing the piece margins, animated. */
+function mist(now,cx,cy,w,h,hue=45){ctx.save();ctx.globalCompositeOperation='screen';
+ for(let i=0;i<26;i++){const seed=i*137.5,ph=now/(reduced?4000:1600)+seed;
+  const x=cx+Math.sin(ph)*w*.62+Math.sin(seed)*w*.18,y=cy+Math.cos(ph*.8+seed)*h*.55;
+  const r=w*(.16+.10*Math.sin(ph*1.3+seed)**2),a=.05+.05*(.5+.5*Math.sin(ph*2+seed));
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`hsla(${hue},100%,72%,${a})`);g.addColorStop(1,'hsla(45,100%,60%,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r,r*.55,Math.sin(seed),0,6.29);ctx.fill()}
+ ctx.restore()}
+/* Luminescent animated border around a frame/card. */
+function glowBorder(now,x,y,w,h,r=18){const p=.5+.5*Math.sin(now/420);ctx.save();
+ ctx.shadowColor=`rgba(255,215,0,${.55+.4*p})`;ctx.shadowBlur=14+16*p;
+ const g=ctx.createLinearGradient(x,y,x+w,y+h);const o=(now/2400)%1;
+ g.addColorStop(0,'#8a6a1f');g.addColorStop(clamp(o,0,1),'#ffe98a');g.addColorStop(1,'#d4af37');
+ ctx.strokeStyle=g;ctx.lineWidth=3+2*p;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();ctx.restore()}
+function burst(x,y,n=26,shape='heart'){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=1+Math.random()*4.2;
+ particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2.4,life:1,r:3+Math.random()*5,shape,rot:Math.random()*6.28})}}
+function celebrate(x=W/2,y=H*.38){S.celebrate=1;burst(x,y,70,'heart');burst(x,y,40,'star');
+ for(let i=0;i<36;i++)particles.push({x:Math.random()*W,y:-10-Math.random()*80,vx:(Math.random()-.5)*1.4,vy:2+Math.random()*2.6,life:1.6,r:4+Math.random()*5,shape:i%2?'heart':'star',rot:Math.random()*6.28})}
+function drawParticles(){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.rot+=.06;p.life-=.014;
+  if(p.life<=0||p.y>H+24){particles.splice(i,1);continue}ctx.save();ctx.globalAlpha=clamp(p.life,0,1);ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+  ctx.fillStyle=p.shape==='heart'?'#ff5f8f':'#ffd700';ctx.font=`${p.r*2.4}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(p.shape==='heart'?'❤':'★',0,0);ctx.restore()}
+ for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.y-=1.25;f.life-=.018;if(f.life<=0){floaters.splice(i,1);continue}
+  ctx.globalAlpha=clamp(f.life,0,1);txt(f.s,f.x,f.y,f.size||22,f.color||'#ffd700');ctx.globalAlpha=1}
+ if(S.celebrate>0){S.celebrate-=.012;const s=90+Math.sin(performance.now()/180)*8;
+  imgScreen('trophy',W/2-s/2,H*.20,s,s,clamp(S.celebrate,0,1));txt('CELEBRATION!',W/2,H*.20+s+22,28,'#ffd700','center',900)}}
+function frameStrips(k,x,y,w,h){const i=IMG[k];if(!i||!i.naturalWidth)return;const t=.14,iw=i.naturalWidth,ih=i.naturalHeight;
+ ctx.drawImage(i,0,0,iw,ih*t,x,y,w,h*t);ctx.drawImage(i,0,ih*(1-t),iw,ih*t,x,y+h*(1-t),w,h*t);
+ ctx.drawImage(i,0,0,iw*t,ih,x,y,w*t,h);ctx.drawImage(i,iw*(1-t),0,iw*t,ih,x+w*(1-t),y,w*t,h)}
+function hud(now){rr(10,10,W-20,60,16,'rgba(5,5,10,.82)','#d4af37');
+ const bob=Math.sin(now/500)*2;
+ imgScreen('heartIcon',16,16+bob,34,34);txt('UID-000',56,29,19,'#ffd700','left',900);txt(`LV ${S.level} • BOOST ${S.boost}`,56,54,12,'#fff','left');
+ img('envelope',W-150,16-bob,30,30);txt(Math.floor(S.credits).toLocaleString(),W-114,31,15,'#ffd700','left');
+ img('energy',W-150,42+bob*.6,24,24);txt(`${S.energy}`,W-122,55,12,'#fff','left');
+ img('star',W-72,42-bob*.6,24,24,1,Math.sin(now/700)*.25);txt(`${S.heartTap}`,W-44,55,12,'#fff','left')}
+const tabs=[['tap','❤️ TAP'],['album','🃏 ALBUM'],['battle','⚔️ BATTLE']];
+function nav(now){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.9)','#d4af37');
+ tabs.forEach((t,i)=>{const w=(W-16)/3,x=8+i*w,lift=scene===t[0]?Math.sin(now/420)*2:0;
+  if(scene===t[0])rr(x+4,y+6+lift,w-8,44,14,'rgba(212,175,55,.30)','#ffd700');
+  txt(t[1],x+w/2,y+28+lift,15,scene===t[0]?'#ffd700':'#ddd')})}
+let heartBox={x:0,y:0,w:0,h:0};const buttons=[];
+function button(id,label,x,y,w,h,now){buttons.push({id,x,y,w,h});const p=.5+.5*Math.sin(now/500);
+ rr(x,y,w,h,14,`rgba(90,64,8,${.82+.12*p})`,'#ffd700',2);txt(label,x+w/2,y+h/2,14,'#ffe98a','center',900)}
+function tapHeart(x=W/2,y=H*.42){S.taps++;S.heartTap++;S.combo++;S.credits+=9.27;S.heartKick=1;
+ if(S.heartTap>=100){S.heartTap-=100;S.boost++;floaters.push({x,y:y-70,s:'+1 BOOST!',life:1.4,size:28});celebrate(x,y)}
+ burst(x,y,24,'heart');floaters.push({x,y:y-30,s:'+1 ❤️  +9 credits',life:1,size:20});
+ if(S.combo>0&&S.combo%10===0){floaters.push({x:W/2,y:H*.22,s:`COMBO ×${S.combo}`,life:1.3,size:30});celebrate(x,y)}
+ S.lastAction='Heart credited';return S.taps}
+function drawTap(now){cover('bg');buttons.length=0;hud(now);
+ const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.14:0;S.heartKick=Math.max(0,S.heartKick-.045);
+ const pulse=reduced?1:1+Math.sin(now/300)*.035,size=Math.min(W*.66,292)*(pulse+kick);
+ const cx=W/2,cy=H*.40;heartBox={x:cx-size/2,y:cy-size/2,w:size,h:size};
+ mist(now,cx,cy,size*1.25,size*1.1,45);
+ const g=ctx.createRadialGradient(cx,cy,10,cx,cy,size*.9);g.addColorStop(0,'rgba(255,215,0,.5)');g.addColorStop(1,'rgba(255,215,0,0)');
+ ctx.fillStyle=g;ctx.fillRect(0,cy-size,W,size*2);
+ /* suit icons orbit the heart, each animated */
+ ['suitHeart','suitGold','suitSword','suitTool'].forEach((k,i)=>{const a=now/2600+i*Math.PI/2;
+  const ox=cx+Math.cos(a)*size*.62,oy=cy+Math.sin(a)*size*.52,s=42+Math.sin(now/400+i)*4;
+  imgScreen(k,ox-s/2,oy-s/2,s,s,.96,Math.sin(now/600+i)*.18)});
+ ctx.save();ctx.globalCompositeOperation='screen';const ok=img('heart',heartBox.x,heartBox.y,size,size);ctx.restore();
+ if(!ok)txt('❤️',cx,cy,140);
+ txt('TAP TO MARRY',cx,cy+size/2+30,26,'#ffd700','center',900);
+ txt(`Taps ${S.taps} • Combo ×${S.combo} • 100 Heart TAP = 1 Boost`,cx,cy+size/2+58,13,'#eee');
+ /* gem slots pulse in sequence, no collision with heart/nav */
+ for(let i=0;i<5;i++){const s=34+Math.max(0,Math.sin(now/380-i*.7))*8,x=cx-104+i*52;
+  img('gem'+i,x-s/2,H-132-s/2,s,s,.95,Math.sin(now/700+i)*.12)}
+ /* heart-TAP progress bar with luminescence */
+ const bw=W-56;rr(28,H-104,bw,14,7,'rgba(0,0,0,.65)','#d4af37');
+ rr(30,H-102,(bw-4)*(S.heartTap/100),10,5,'#ff5f8f');glowBorder(now,28,H-104,bw,14,7);
+ nav(now)}
+function flipCard(){S.flipTarget=S.flipTarget?0:1;if(S.flipTarget)S.logoPresent=0;S.lastAction='Card flip';return S.flipTarget}
+function swapLogos(){S.logoSwapTarget=S.logoSwapTarget?0:1;S.lastAction='Logos swap sides';return S.logoSwapTarget}
+function drawAlbum(now){cover('album');buttons.length=0;hud(now);
+ S.flip+=(S.flipTarget-S.flip)*(reduced?.25:.11);
+ if(Math.abs(S.flipTarget-S.flip)<.01)S.flip=S.flipTarget;
+ S.logoSwap+=(S.logoSwapTarget-S.logoSwap)*(reduced?.3:.07);
+ if(Math.abs(S.logoSwapTarget-S.logoSwap)<.01)S.logoSwap=S.logoSwapTarget;
+ if(S.flip>.92)S.logoPresent=Math.min(1,S.logoPresent+.025);
+ const w=Math.min(W*.60,262),h=w*1.42,x=(W-w)/2,y=88,cx=W/2,cy=y+h/2;
+ mist(now,cx,cy,w*1.35,h*1.05,S.flip>.5?285:45);
+ const cos=Math.cos(S.flip*Math.PI),sx=Math.max(Math.abs(cos),.02);
+ ctx.save();ctx.translate(cx,cy);ctx.scale(sx,1+Math.sin(S.flip*Math.PI)*.03);ctx.translate(-cx,-cy);
+ if(cos>=0){ /* printed FRONT: couple card + luminescent grade frame */
+  img('card0',x,y,w,h);frameStrips('grade',x-6,y-6,w+12,h+12);
+ }else{ /* printed BACK: larger card, hollow area, logos present + swap, heart seal */
+  img('carta',x,y,w,h);
+  imgScreen('sigil',cx-36,y+20,72,72,.96,Math.sin(now/900)*.05);
+  const lw=w*.352,lh=44,ly=y+h-64,leftX=x+12,rightX=x+w-lw-12;
+  const pres=easeBack(clamp(S.logoPresent,0,1)),sw=easeOut(clamp(S.logoSwap,0,1));
+  const arc=Math.sin(sw*Math.PI)*-34;
+  const lx=lerp(cx-lw/2,lerp(leftX,rightX,sw),pres),rx=lerp(cx-lw/2,lerp(rightX,leftX,sw),pres);
+  const lyA=lerp(cy,ly+arc,pres),ryA=lerp(cy,ly-arc,pres);
+  img('logoL',lx,lyA,lw,lh,clamp(S.logoPresent*1.4,0,1));
+  img('logoR',rx,ryA,lw,lh,clamp(S.logoPresent*1.4,0,1));
+  const hs=44+Math.sin(now/360)*5; /* heart seal = couple mark, pulsing, no collision */
+  imgScreen('heartIcon',cx-hs/2,ly-6,hs,hs,.98);
+ }
+ ctx.restore();glowBorder(now,x-8,y-8,w+16,h+16,20);
+ txt(S.flip>.5?'BACK — logos present & swap':'FRONT — double tap flips',cx,y+h+26,15,'#ffd700');
+ button('flip','↻ FLIP CARD',28,H-124,(W-68)/2,44,now);
+ button('swap','⇄ SWAP LOGOS',40+(W-68)/2,H-124,(W-68)/2,44,now);
+ nav(now)}
+function playCard(handIdx,col){if(S.used.includes(handIdx)||S.played.some(p=>p.c===col))return false;
+ S.used.push(handIdx);S.played.push({c:col,card:S.hand[handIdx],born:performance.now(),fromX:40+handIdx*90,fromY:H-150});
+ S.diceRoll=1;S.dice=1+Math.floor(Math.random()*6);S.mana=Math.max(0,S.mana-2);
+ const dmg=8+S.dice;setTimeout(()=>{S.hpRival=Math.max(0,S.hpRival-dmg);
+  floaters.push({x:W/2,y:150,s:`-${dmg} RIVAL HP`,life:1.2,size:24,color:'#ff8fab'});burst(W/2,170,30,'star');
+  if(S.hpRival<=0){celebrate();S.lastAction='Victory celebration'}},650);
+ setTimeout(()=>{if(S.hpRival>0&&S.rivalPlayed.length<3){const c=S.rivalPlayed.length;
+   S.rivalPlayed.push({c,card:(handIdx+1)%4,born:performance.now()});
+   S.hpMine=Math.max(0,S.hpMine-6);floaters.push({x:W/2,y:H-210,s:'-6 YOUR HP',life:1,size:20,color:'#ff8fab'})}},1150);
+ S.selected=-1;S.lastAction='Card played';return true}
+function hpBar(x,y,w,hp,max,color,label){rr(x,y,w,16,8,'rgba(0,0,0,.65)','#d4af37');
+ rr(x+2,y+2,(w-4)*clamp(hp/max,0,1),12,6,color);txt(`${label} ${hp}`,x+w/2,y+8,11,'#fff')}
+function drawBattle(now){cover('battle');buttons.length=0;hud(now);
+ txt('BATTLE BOARD',W/2,86,21,'#ffd700','center',900);
+ img('vs',W/2-24,96,48,48,.95,Math.sin(now/650)*.08);
+ hpBar(16,104,(W-64)/2,S.hpRival,36,'#ff5577','RIVAL');hpBar(W/2+16,104,(W-64)/2,S.hpMine,100,'#37d67a','YOU');
+ const bw=W-24,bx=12,by=150,bh=H-352;rr(bx,by,bw,bh,18,'rgba(0,0,0,.55)','#d4af37');img('board',bx,by,bw,bh,.30);
+ mist(now,W/2,by+bh/2,bw,bh,265);
+ for(let r=0;r<2;r++)for(let c=0;c<3;c++){const cw=(bw-32)/3,ch=(bh-36)/2,x=bx+8+c*(cw+8),y=by+8+r*(ch+8);
+  rr(x,y,cw,ch,12,'rgba(255,255,255,.06)',r?'#ffd700':'#ff5577');txt(r?'YOUR AREA':'RIVAL',x+cw/2,y+15,11,r?'#ffd700':'#ff99aa');
+  const p=(r?S.played:S.rivalPlayed).find(q=>q.c===c);
+  if(p){const t=clamp((now-p.born)/520,0,1),e=easeBack(t);
+   const fx=p.fromX??x+cw/2,fy=p.fromY??y+ch/2;
+   const px=lerp(fx,x+cw/2,e),py=lerp(fy,y+ch/2+8,e),s=.55+.45*e;
+   const lunge=(r&&now-p.born>620&&now-p.born<980)?Math.sin((now-p.born-620)/360*Math.PI)*-16:0;
+   img('card'+p.card,px-(cw-18)*s/2,py+lunge-(ch-38)*s/2,(cw-18)*s,(ch-38)*s);
+   if(t<1||lunge)glowBorder(now,x+4,y+22,cw-8,ch-28,10)}}
+ /* mana + dice icons animate; dice spins while rolling */
+ S.diceRoll=Math.max(0,S.diceRoll-.02);
+ const ds=40+S.diceRoll*14;imgScreen('dice',18,H-196,ds,ds,1,S.diceRoll*Math.sin(now/60)*.7);
+ txt(`DICE ${S.dice}`,66,H-176,13,'#fff','left');
+ imgScreen('mana',W-118,H-196,38,38,.97,Math.sin(now/600)*.15);txt(`MANA ${S.mana}`,W-76,H-176,13,'#9be7ff','left');
+ const hy=H-150,hw=(W-40)/4;
+ S.hand.forEach((card,i)=>{const x=12+i*(hw+5),used=S.used.includes(i);
+  const lift=S.selected===i?-16+Math.sin(now/300)*3:Math.sin(now/800+i)*2;
+  rr(x,hy+lift,hw,88,10,'rgba(0,0,0,.72)',S.selected===i?'#ffd700':'#888');
+  img('card'+card,x+3,hy+3+lift,hw-6,82,used?.28:1);
+  if(S.selected===i)glowBorder(now,x,hy+lift,hw,88,10);
+  if(used)txt('PLAYED',x+hw/2,hy+44,11,'#ffd700')});
+ nav(now)}
+function frame(now){ctx.clearRect(0,0,W,H);
+ if(scene==='tap')drawTap(now);else if(scene==='album')drawAlbum(now);else drawBattle(now);
+ drawParticles();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+let lastTap=0;
+cv.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY;
+ if(y>H-64){scene=tabs[Math.min(2,Math.floor(x/(W/3)))][0];if(scene==='album'&&S.flipTarget)S.logoPresent=0;return}
+ const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+ if(b){if(b.id==='flip')flipCard();if(b.id==='swap')swapLogos();return}
+ if(scene==='tap'&&x>heartBox.x&&x<heartBox.x+heartBox.w&&y>heartBox.y&&y<heartBox.y+heartBox.h){tapHeart(x,y);return}
+ if(scene==='album'){const now=Date.now();if(now-lastTap<360)flipCard();lastTap=now;return}
+ if(scene==='battle'){const hy=H-150,hw=(W-40)/4;
+  if(y>hy-20&&y<hy+92){const i=clamp(Math.floor((x-12)/(hw+5)),0,3);if(!S.used.includes(i))S.selected=i;return}
+  const bw=W-24,bx=12,by=150,bh=H-352,cw=(bw-32)/3,ch=(bh-36)/2;
+  const c=Math.floor((x-bx-8)/(cw+8)),r=Math.floor((y-by-8)/(ch+8));
+  if(S.selected>=0&&r===1&&c>=0&&c<3)playCard(S.selected,c)}
+});
+window.__game={state:S,get scene(){return scene},setScene(s){scene=s;if(s==='album'&&S.flipTarget)S.logoPresent=0},
+ loaded:()=>loaded,total:()=>total,errors:()=>errors,flip:flipCard,swapLogos,tapHeart,playCard,celebrate};
+</script></body></html>
