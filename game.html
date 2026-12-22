@@ -364,7 +364,7 @@ async function bootPlayer(){
   P.fusedCards=P.fusedCards||[];P.fusedWith=P.fusedWith||[];P.forgeLog=P.forgeLog||[];
   syncFromServer();gate='ready';S.lastAction='Real progress loaded';refreshOnline()}
  catch(e){gate='error';gateMsg='Could not load your progress ('+e.message+'). Nothing was faked or overwritten.'}}
-function drawGate(now){drawBackdrop();
+function drawGate(now){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H); /* loading limpo: sem fundo de carta atras do coracao (Giancarlo 22/12) */
  fit('heart',W/2,H*.3,190,190,1,0,true);
  txt('UID-000',W/2,H*.3+128,30,'#ffd700','center',900);
  txt(gate==='loading'?'LOADING…':gate==='telegram'?'OPEN IN TELEGRAM':'CONNECTION ERROR',
@@ -894,7 +894,7 @@ function drawMore(now){drawBackdrop();buttons.length=0;hud();goal();
  button('tutorial','HOW TO PLAY',W-176,H-116,160,38,12);
  nav()}
 const TUTORIAL=[['PLAY','Tap the heart. Marry. Battle.','Everything else is one tap away in the menu.']];
-function drawTutorial(){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H);drawBackdrop();ctx.fillStyle='rgba(2,2,6,.72)';ctx.fillRect(0,0,W,H);buttons.length=0;
+function drawTutorial(){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H);buttons.length=0; /* sem fundo de carta atras do coracao */
  fit('heart',W/2,H*.3,170,170,1,0,true);
  txt('UID-000',W/2,H*.47,30,'#ffd700','center',900);
  txt(TUTORIAL[0][1],W/2,H*.53,17,'#fff');
