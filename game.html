@@ -1656,8 +1656,12 @@ function drawInventory(now){if(!invOpen)return;
   buttons.push({id:'cat-'+c,x:bx,y:by,w:cw,h:32})});
  const list=CATALOG.filter(catMatch);
  const per=4,pages=Math.max(1,Math.ceil(list.length/per));catPage=clamp(catPage,0,pages-1);
+ /* Rodape reservado: 3 linhas de texto + botoes PAGE/CLOSE, sem sobrepor.
+    Altura da carta encolhe o necessario para caber acima do rodape. */
+ const btnY=y+ph-54;
+ const ch=Math.max(60,Math.min(212,Math.floor((btnY-46-(y+160)-8)/2)));
  list.slice(catPage*per,catPage*per+per).forEach((c,i)=>{
-  const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2,ch=212;
+  const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2;
   const cx=x+14+cw/2+col*(cw+8),cy=y+160+ch/2+row*(ch+8);
   const isOwned=P.unlocked.includes(c.id)||(c.cat==='MAX'&&P.unlocked.includes(c.id.replace('-max','')));
   const lv=Math.floor(Number(P.cardLevels[c.id]||P.cardLevels[c.id.replace('-max','')])||0);
@@ -1678,14 +1682,17 @@ function drawInventory(now){if(!invOpen)return;
    const gn=cardSlots(c.id).filter(Boolean).length;
    txt((en?'✨ enchanted ':'')+(gn?'💎'+gn+'/5 ':'')+(cs?cs+' suit':isOwned?'no suit yet':''),cx,cy+ch*.445,9.5,'#c792ff','center',900)}
   buttons.push({id:'catCard-'+c.id,x:cx-cw/2,y:cy-ch/2,w:cw,h:ch})});
- const gy=y+160+2*220+6;
- txt(catDetail?catDetail:`${catSel}: ${list.length} cards • page ${catPage+1}/${pages}`,W/2,gy,11,'#9be7ff');
+ /* 3 linhas do rodape ancoradas acima dos botoes: nada atras de PAGE/CLOSE */
+ const gy=btnY-38;
+ const fitTxt=(str,yy,size,color)=>{let fs=size;ctx.font=`900 ${fs}px system-ui,sans-serif`;
+  while(fs>7&&ctx.measureText(str).width>pw-24)fs-=.5;txt(str,W/2,yy,fs,color,'center',900)};
+ fitTxt(catDetail?catDetail:`${catSel}: ${list.length} cards • page ${catPage+1}/${pages}`,gy,11,'#9be7ff');
  const fusedNames=(P.fusedCards||[]).map(c=>{const a=BRIDES.find(b=>b.id===c.a),b=BRIDES.find(b=>b.id===c.b);return (a?a.name:c.a)+' × '+(b?b.name:c.b)});
- txt(`Boost ${S.boost} • gems ${S.gems.map(gm=>gm.n+' '+gemCount(gm.type)).join(' • ')}`,W/2,gy+20,9.5,'#ffe98a');
- txt('Suit tokens: '+SUIT_DEFS.map(d=>d[1]+' ×'+(P.suitTokens[d[0]]||0)).join(' • '),W/2,gy+38,9.5,'#c792ff');
- button('catPrev','◀ PAGE',x+14,y+ph-54,104,42,12);
- button('invClose','CLOSE ✕',W/2-52,y+ph-54,104,42,12);
- button('catNext','PAGE ▶',x+pw-118,y+ph-54,104,42,12)}
+ fitTxt(`Boost ${S.boost} • gems ${S.gems.map(gm=>gm.n+' '+gemCount(gm.type)).join(' • ')}`,gy+15,9.5,'#ffe98a');
+ fitTxt('Suit tokens: '+SUIT_DEFS.map(d=>d[1]+' ×'+(P.suitTokens[d[0]]||0)).join(' • '),gy+30,9.5,'#c792ff');
+ button('catPrev','◀ PAGE',x+14,btnY,104,42,12);
+ button('invClose','CLOSE ✕',W/2-52,btnY,104,42,12);
+ button('catNext','PAGE ▶',x+pw-118,btnY,104,42,12)}
 function drawHelpButton(now){const x=W-50,y=74,r=19;
  const pulse=!helpSeen&&!reduced?1+Math.sin(now/280)*.12:1;
  ctx.save();ctx.beginPath();ctx.arc(x+r,y+r,r*pulse,0,6.29);
