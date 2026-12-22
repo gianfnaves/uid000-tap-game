@@ -85,7 +85,7 @@ FUNDOS.forEach((f,i)=>SRC['fundo'+i]='assets/fundo-'+f+'-transparente.webp');
 /* AUDITORIA 22/12: todas imagens aprovadas em uso real in-game.
    Unica fora com motivo: verso-inumanos-xmen (desaprovado como carta
    dupla real pelo Giancarlo). Rotacao por tempo/cena = uso jogavel. */
-const EXTRA=["albumbtn", "albumframe", "back", "bg-album", "bg-battle", "bg-evolve", "bg-more", "board", "btn-forge", "btn-fusion", "btn-rings", "btn-star", "combo-sigil-01", "combo-sigil-02", "combo-sigil-03", "combo-sigil-04", "combo-sigil-05", "combo-sigil-06", "combo-sigil-07", "combo-sigil-08", "combo-sigil-09", "combo-sigil-10", "combo-sigil-11", "combo-sigil-12", "combo-sigil-13", "combo-sigil-14", "combo-sigil-15", "combo-sigil-16", "combo-sigil-17", "combo-sigil-18", "combo-sigil-19", "combo-sigil-20", "combo-sigil-21", "combo-sigil-22", "combo-sigil-23", "combo-sigil-24", "combo-sigil-25", "combo-sigil-26", "combo-sigil-27", "combo-sigil-28", "combo-sigil-29", "combo-sigil-30", "dragon-sigil-clubs-clubs", "dragon-sigil-clubs-gold", "dragon-sigil-clubs-heart", "dragon-sigil-clubs-spades", "dragon-sigil-gold-clubs", "dragon-sigil-gold-gold", "dragon-sigil-gold-heart", "dragon-sigil-gold-spades", "dragon-sigil-heart-clubs", "dragon-sigil-heart-gold", "dragon-sigil-heart-heart", "dragon-sigil-heart-spades", "dragon-sigil-spades-clubs", "dragon-sigil-spades-gold", "dragon-sigil-spades-heart", "dragon-sigil-spades-spades", "dual-gold-tool", "dual-heart-gold", "dual-heart-sword", "dual-sword-tool", "energy", "envelope", "forge-ametista", "forge-anvil", "forge-esmeralda", "forge-flame", "forge-gem", "forge-hammer", "forge-hero", "forge-obsidiana", "forge-rubi", "forge-rune", "forge-safira", "frame", "fundo-amarelo-transparente", "fundo-ametista-transparente", "fundo-cobre-transparente", "fundo-escarlate-transparente", "fundo-esmeralda-transparente", "fundo-jade-ouro-transparente", "fundo-magenta-transparente", "fundo-vinho-transparente", "gem-sigil-01", "gem-sigil-02", "gem-sigil-03", "gem-sigil-04", "gem-sigil-05", "gem-sigil-06", "gem-sigil-07", "gem-sigil-08", "gem-sigil-09", "gem-sigil-10", "gem-sigil-11", "gem-sigil-12", "gem-sigil-13", "gem-sigil-14", "gem-sigil-15", "gem-sigil-16", "gem-sigil-17", "gem-sigil-18", "gem-sigil-19", "gem-sigil-20", "gema-ametista", "gema-esmeralda", "gema-obsidiana", "gema-rubi", "gema-safira", "gems", "gems-imbuidas", "goldbtn", "grade-000", "grade-a", "grade-b", "grade-c", "grade-ex", "grade-lr", "grade-mr", "grade-omega", "grade-s", "grade-ss", "grade-sss", "grade-ur", "grade-us", "grade-uss", "grade-x", "heart", "heartbar", "hearticon", "ligas", "logo-avengers", "logo-breaking-bad", "logo-chainsaw-man", "logo-dc", "logo-defensores", "logo-demon-slayer", "logo-dexter", "logo-eternos", "logo-evangelion", "logo-guardioes", "logo-harry-potter", "logo-inumanos", "logo-one-piece", "logo-quarteto-fantastico", "logo-senhor-dos-aneis", "logo-stranger-things", "logo-street-fighter", "logo-the-boys", "logo-thunderbolts", "logo-vikings", "logo-wednesday", "logo-xmen", "mana", "seal", "selos", "sigil-center", "sigil-crown", "sigil-heart", "sigil-left", "sigil-right", "star", "suit-gold", "suit-heart", "suit-sword", "suit-tool", "tabbar", "trophy", "ui-album-back", "ui-album-frame-common", "ui-album-frame-epic", "ui-album-frame-legendary", "ui-album-frame-rare", "ui-album-locked", "ui-album-nameplate", "ui-battle-dice", "ui-battle-mana-orb", "ui-battle-panel-opponent", "ui-battle-panel-own", "ui-battle-vs", "ui-gold-gem-pendant", "ui-gold-medallion-frame", "ui-gold-orb", "ui-heart-gold", "ui-heart-gold-icon", "ui-heart-gold-tap-plaque", "vs","carta-vandinha-the-boys","anvil-obsidian-0","anvil-obsidian-1","anvil-obsidian-2","anvil-sapphire-0","anvil-sapphire-1","anvil-sapphire-2","anvil-ruby-0","anvil-ruby-1","anvil-ruby-2","anvil-emerald-0","anvil-emerald-1","anvil-emerald-2","anvil-amethyst-0","anvil-amethyst-1","anvil-amethyst-2"];
+const EXTRA=["albumbtn", "albumframe", "back", "bg-album", "bg-battle", "bg-evolve", "bg-more", "board", "btn-forge", "btn-fusion", "btn-rings", "btn-star", "combo-sigil-01", "combo-sigil-02", "combo-sigil-03", "combo-sigil-04", "combo-sigil-05", "combo-sigil-06", "combo-sigil-07", "combo-sigil-08", "combo-sigil-09", "combo-sigil-10", "combo-sigil-11", "combo-sigil-12", "combo-sigil-13", "combo-sigil-14", "combo-sigil-15", "combo-sigil-16", "combo-sigil-17", "combo-sigil-18", "combo-sigil-19", "combo-sigil-20", "combo-sigil-21", "combo-sigil-22", "combo-sigil-23", "combo-sigil-24", "combo-sigil-25", "combo-sigil-26", "combo-sigil-27", "combo-sigil-28", "combo-sigil-29", "combo-sigil-30", "dragon-sigil-clubs-clubs", "dragon-sigil-clubs-gold", "dragon-sigil-clubs-heart", "dragon-sigil-clubs-spades", "dragon-sigil-gold-clubs", "dragon-sigil-gold-gold", "dragon-sigil-gold-heart", "dragon-sigil-gold-spades", "dragon-sigil-heart-clubs", "dragon-sigil-heart-gold", "dragon-sigil-heart-heart", "dragon-sigil-heart-spades", "dragon-sigil-spades-clubs", "dragon-sigil-spades-gold", "dragon-sigil-spades-heart", "dragon-sigil-spades-spades", "dual-gold-tool", "dual-heart-gold", "dual-heart-sword", "dual-sword-tool", "energy", "envelope", "forge-ametista","forge-ametista-fundo-inteiro","forge-obsidiana-padrao-ametista","forge-safira-padrao-ametista","forge-rubi-padrao-ametista","forge-esmeralda-padrao-ametista", "forge-anvil", "forge-esmeralda", "forge-flame", "forge-gem", "forge-hammer", "forge-hero", "forge-obsidiana", "forge-rubi", "forge-rune", "forge-safira", "frame", "fundo-amarelo-transparente", "fundo-ametista-transparente", "fundo-cobre-transparente", "fundo-escarlate-transparente", "fundo-esmeralda-transparente", "fundo-jade-ouro-transparente", "fundo-magenta-transparente", "fundo-vinho-transparente", "gem-sigil-01", "gem-sigil-02", "gem-sigil-03", "gem-sigil-04", "gem-sigil-05", "gem-sigil-06", "gem-sigil-07", "gem-sigil-08", "gem-sigil-09", "gem-sigil-10", "gem-sigil-11", "gem-sigil-12", "gem-sigil-13", "gem-sigil-14", "gem-sigil-15", "gem-sigil-16", "gem-sigil-17", "gem-sigil-18", "gem-sigil-19", "gem-sigil-20", "gema-ametista", "gema-esmeralda", "gema-obsidiana", "gema-rubi", "gema-safira", "gems", "gems-imbuidas", "goldbtn", "grade-000", "grade-a", "grade-b", "grade-c", "grade-ex", "grade-lr", "grade-mr", "grade-omega", "grade-s", "grade-ss", "grade-sss", "grade-ur", "grade-us", "grade-uss", "grade-x", "heart", "heartbar", "hearticon", "ligas", "logo-avengers", "logo-breaking-bad", "logo-chainsaw-man", "logo-dc", "logo-defensores", "logo-demon-slayer", "logo-dexter", "logo-eternos", "logo-evangelion", "logo-guardioes", "logo-harry-potter", "logo-inumanos", "logo-one-piece", "logo-quarteto-fantastico", "logo-senhor-dos-aneis", "logo-stranger-things", "logo-street-fighter", "logo-the-boys", "logo-thunderbolts", "logo-vikings", "logo-wednesday", "logo-xmen", "mana", "seal", "selos", "sigil-center", "sigil-crown", "sigil-heart", "sigil-left", "sigil-right", "star", "suit-gold", "suit-heart", "suit-sword", "suit-tool", "tabbar", "trophy", "ui-album-back", "ui-album-frame-common", "ui-album-frame-epic", "ui-album-frame-legendary", "ui-album-frame-rare", "ui-album-locked", "ui-album-nameplate", "ui-battle-dice", "ui-battle-mana-orb", "ui-battle-panel-opponent", "ui-battle-panel-own", "ui-battle-vs", "ui-gold-gem-pendant", "ui-gold-medallion-frame", "ui-gold-orb", "ui-heart-gold", "ui-heart-gold-icon", "ui-heart-gold-tap-plaque", "vs","carta-vandinha-the-boys","anvil-obsidian-0","anvil-obsidian-1","anvil-obsidian-2","anvil-sapphire-0","anvil-sapphire-1","anvil-sapphire-2","anvil-ruby-0","anvil-ruby-1","anvil-ruby-2","anvil-emerald-0","anvil-emerald-1","anvil-emerald-2","anvil-amethyst-0","anvil-amethyst-1","anvil-amethyst-2"];
 EXTRA.forEach(n=>{SRC['x-'+n]='assets/'+n+'.webp'}); /* alias sempre: x-logo-dexter existe */
 const LOGOS_ALL=EXTRA.filter(n=>n.startsWith('logo-'));
 const COMBO_SIGILS=EXTRA.filter(n=>n.startsWith('combo-sigil-'));
@@ -111,7 +111,7 @@ GRADES.forEach((g,i)=>SRC['grade'+i]='assets/grade-'+g[2]+'.webp');
    Serie carta maior A..000 NAO aprovada individualmente: fora do jogo. */
 const CATALOG=[{"id":"wednesday","cost":50,"name":"Wednesday","world":"Addams series","cat":"WEDDINGS","img":"img-004-d01ad12a.webp"},{"id":"debra","cost":120,"name":"Debra","world":"Dexter series","cat":"WEDDINGS","img":"img-027-f73634f8.webp"},{"id":"joyce","cost":250,"name":"Joyce","world":"Stranger Things","cat":"WEDDINGS","img":"img-053-e3ff7882.webp"},{"id":"starlight","cost":450,"name":"Starlight","world":"The Boys","cat":"WEDDINGS","img":"img-158-b1d95bb8.webp"},{"id":"widow","cost":750,"name":"Black Widow","world":"Marvel","cat":"WEDDINGS","img":"img-159-2b43ed26.webp"},{"id":"lydia","cost":1200,"name":"Lydia","world":"Breaking Bad","cat":"WEDDINGS","img":"img-160-349573a8.webp"},{"id":"luna","cost":1800,"name":"Luna","world":"Harry Potter films","cat":"WEDDINGS","img":"img-161-3bab669e.webp"},{"id":"jeangrey","cost":2000,"name":"Jean Grey","world":"Marvel","cat":"WEDDINGS","img":"img-162-9cf1e750.webp"},{"id":"lagertha","cost":2250,"name":"Lagertha","world":"Vikings series","cat":"WEDDINGS","img":"img-163-ece43a8a.webp"},{"id":"arwen","cost":2500,"name":"Arwen","world":"The Lord of the Rings films","cat":"WEDDINGS","img":"img-164-48b9f2a1.webp"},{"id":"diana","cost":2800,"name":"Diana","world":"Dungeons & Dragons cartoon","cat":"WEDDINGS","img":"img-165-163a65ec.webp"},{"id":"makima","cost":3100,"name":"Makima","world":"Chainsaw Man anime","cat":"WEDDINGS","img":"img-166-c15bca3a.webp"},{"id":"hancock","cost":3450,"name":"Hancock","world":"One Piece anime","cat":"WEDDINGS","img":"img-167-dd01fde2.webp"},{"id":"misato","cost":3800,"name":"Misato","world":"Evangelion anime","cat":"WEDDINGS","img":"img-168-b418d1fc.webp"},{"id":"mitsuri","cost":4200,"name":"Mitsuri","world":"Demon Slayer anime","cat":"WEDDINGS","img":"img-169-71e72ff5.webp"},{"id":"ryu","cost":2000,"name":"Ryu","world":"Street Fighter game","cat":"GAMES","img":"img-178-b3946aba.webp"},{"id":"spiderman","cost":6980,"name":"Spider-Man","world":"Marvel","cat":"MOVIES","img":"img-172-f4ae12cc.webp"},{"id":"chunli","cost":2220,"name":"Chun-Li","world":"Street Fighter game","cat":"GAMES","img":"img-179-04b37f53.webp"},{"id":"hulk","cost":7750,"name":"Hulk","world":"Marvel","cat":"MOVIES","img":"img-171-f9fec8d7.webp"},{"id":"kensf","cost":2460,"name":"Ken (Street Fighter)","world":"Street Fighter game","cat":"GAMES","img":"img-180-1ab2eb9c.webp"},{"id":"thor","cost":8600,"name":"Thor","world":"Marvel","cat":"MOVIES","img":"img-170-4393da05.webp"},{"id":"guile","cost":1957450,"name":"Guile","world":"Street Fighter game","cat":"GAMES","img":"img-181-b13bef16.webp"},{"id":"deadpool","cost":27130,"name":"Deadpool","world":"Marvel","cat":"MOVIES","img":"img-173-f6deb3ed.webp"},{"id":"cammy","cost":2411770,"name":"Cammy","world":"Street Fighter game","cat":"GAMES","img":"img-182-45c5b984.webp"},{"id":"loki","cost":30110,"name":"Loki","world":"Marvel","cat":"MOVIES","img":"img-176-de9516eb.webp"},{"id":"mbison","cost":2172770,"name":"M. Bison","world":"Street Fighter game","cat":"GAMES","img":"img-183-a31e85a3.webp"},{"id":"wolverine","cost":33420,"name":"Wolverine","world":"Marvel","cat":"MOVIES","img":"img-174-4ca9ce18.webp"},{"id":"storm","cost":37100,"name":"Storm","world":"Marvel","cat":"MOVIES","img":"img-175-cf555624.webp"},{"id":"captainmarvel","cost":41180,"name":"Captain Marvel","world":"Marvel","cat":"MOVIES","img":"img-177-037f4004.webp"},{"id":"kimiko","cost":700,"name":"Kimiko Miyashiro","world":"The Boys","cat":"SERIES","img":"img-091-aab36e0b.webp"},{"id":"queenmaeve","cost":950,"name":"Queen Maeve","world":"The Boys","cat":"SERIES","img":"img-093-601cb9ee.webp"},{"id":"stormfront","cost":1300,"name":"Stormfront","world":"The Boys","cat":"SERIES","img":"img-097-f379b0cd.webp"},{"id":"victorianeuman","cost":1500,"name":"Victoria Neuman","world":"The Boys","cat":"SERIES","img":"img-098-b802f894.webp"},{"id":"ashleybarrett","cost":650,"name":"Ashley Barrett","world":"The Boys","cat":"SERIES","img":"img-100-9fad4026.webp"},{"id":"madelynstillwell","cost":700,"name":"Madelyn Stillwell","world":"The Boys","cat":"SERIES","img":"img-101-3bb3b692.webp"},{"id":"beccabutcher","cost":700,"name":"Becca Butcher","world":"The Boys","cat":"SERIES","img":"img-102-f28c4f3e.webp"},{"id":"firecracker","cost":700,"name":"Firecracker","world":"The Boys","cat":"SERIES","img":"img-103-39d860b1.webp"},{"id":"crimsoncountess","cost":700,"name":"Crimson Countess","world":"The Boys","cat":"SERIES","img":"img-104-512269d8.webp"},{"id":"robinward","cost":500,"name":"Robin Ward","world":"The Boys","cat":"SERIES","img":"img-105-8c4ea43a.webp"},{"id":"susanraynor","cost":500,"name":"Susan Raynor","world":"The Boys","cat":"SERIES","img":"img-106-3b122b42.webp"},{"id":"cindy","cost":500,"name":"Cindy","world":"The Boys","cat":"SERIES","img":"img-107-f4d1e2c5.webp"},{"id":"mariemoreau","cost":700,"name":"Marie Moreau","world":"Gen V / The Boys","cat":"SERIES","img":"img-108-471ee59b.webp"},{"id":"jordanli","cost":700,"name":"Jordan Li","world":"Gen V / The Boys","cat":"SERIES","img":"img-109-96e0bd7d.webp"},{"id":"emmameyer","cost":700,"name":"Emma Meyer","world":"Gen V / The Boys","cat":"SERIES","img":"img-110-53a93e97.webp"},{"id":"catedunlap","cost":700,"name":"Cate Dunlap","world":"Gen V / The Boys","cat":"SERIES","img":"img-111-804f9f5a.webp"},{"id":"laurelgates","cost":950,"name":"Laurel Gates","world":"Addams series","cat":"SERIES","img":"img-017-28123db9.webp"},{"id":"yokotanaka","cost":500,"name":"Yoko Tanaka","world":"Addams series","cat":"SERIES","img":"img-020-9ee2a214.webp"},{"id":"kinbott","cost":500,"name":"Dr. Kinbott","world":"Addams series","cat":"SERIES","img":"img-023-3c13bf9b.webp"},{"id":"astor","cost":500,"name":"Astor","world":"Dexter series","cat":"SERIES","img":"img-048-939df2d0.webp"},{"id":"lumen","cost":700,"name":"Lumen Pierce","world":"Dexter series","cat":"SERIES","img":"img-050-91e952d8.webp"},{"id":"chrissy","cost":500,"name":"Chrissy Cunningham","world":"Stranger Things","cat":"SERIES","img":"img-086-e4f7a50f.webp"},{"id":"suzie","cost":500,"name":"Suzie Bingham","world":"Stranger Things","cat":"SERIES","img":"img-087-2f16c23e.webp"},{"id":"sakura","cost":700,"name":"Sakura Kasugano","world":"Street Fighter game","cat":"GAMES","img":"img-112-f729f34c.webp"},{"id":"ibuki","cost":700,"name":"Ibuki","world":"Street Fighter game","cat":"GAMES","img":"img-113-ce0bd6fb.webp"},{"id":"makoto","cost":700,"name":"Makoto","world":"Street Fighter game","cat":"GAMES","img":"img-114-fb64cdad.webp"},{"id":"kimberly","cost":700,"name":"Kimberly Jackson","world":"Street Fighter game","cat":"GAMES","img":"img-115-e7215c80.webp"},{"id":"manon","cost":700,"name":"Manon Legrand","world":"Street Fighter game","cat":"GAMES","img":"img-116-1bc6ec85.webp"},{"id":"marisa","cost":700,"name":"Marisa Rossetti","world":"Street Fighter game","cat":"GAMES","img":"img-117-b6b158df.webp"},{"id":"lily","cost":700,"name":"Lily Hawk","world":"Street Fighter game","cat":"GAMES","img":"img-118-902a6b6a.webp"},{"id":"aki","cost":700,"name":"A.K.I.","world":"Street Fighter game","cat":"GAMES","img":"img-119-534e9b4b.webp"},{"id":"mai","cost":700,"name":"Mai Shiranui","world":"Street Fighter game","cat":"GAMES","img":"img-120-f02fdd84.webp"},{"id":"kolin","cost":950,"name":"Kolin","world":"Street Fighter game","cat":"GAMES","img":"img-121-0a7cd45c.webp"},{"id":"poison","cost":950,"name":"Poison","world":"Street Fighter game","cat":"GAMES","img":"img-122-fec6c23d.webp"},{"id":"gomez","cost":600,"name":"Gomez","world":"Addams series","cat":"SERIES","img":"img-005-59c2bc7f.webp"},{"id":"morticia","cost":650,"name":"Morticia","world":"Addams series","cat":"SERIES","img":"img-006-a5c733a5.webp"},{"id":"lurch","cost":350,"name":"Lurch","world":"Addams series","cat":"SERIES","img":"img-007-072f65a3.webp"},{"id":"thing","cost":180,"name":"Thing","world":"Addams series","cat":"SERIES","img":"img-008-2e6e345c.webp"},{"id":"enid","cost":400,"name":"Enid","world":"Addams series","cat":"SERIES","img":"img-009-1c5ebc6e.webp"},{"id":"pugsley","cost":300,"name":"Pugsley","world":"Addams series","cat":"SERIES","img":"img-010-9452f3cd.webp"},{"id":"fester","cost":550,"name":"Uncle Fester","world":"Addams series","cat":"SERIES","img":"img-011-4460ef47.webp"},{"id":"xavier","cost":450,"name":"Xavier","world":"Addams series","cat":"SERIES","img":"img-012-37750ccd.webp"},{"id":"bianca","cost":500,"name":"Bianca","world":"Addams series","cat":"SERIES","img":"img-013-6d2289ec.webp"},{"id":"tyler","cost":650,"name":"Tyler","world":"Addams series","cat":"SERIES","img":"img-014-68d2f345.webp"},{"id":"weems","cost":700,"name":"Principal Weems","world":"Addams series","cat":"SERIES","img":"img-015-ecd88b22.webp"},{"id":"hyde","cost":900,"name":"Hyde","world":"Addams series","cat":"SERIES","img":"img-016-33088869.webp"},{"id":"crackstone","cost":900,"name":"Crackstone","world":"Addams series","cat":"SERIES","img":"img-018-a00764ee.webp"},{"id":"grandmama","cost":600,"name":"Grandmama","world":"Addams series","cat":"SERIES","img":"img-019-a51bb649.webp"},{"id":"eugene","cost":450,"name":"Eugene Ottinger","world":"Addams series","cat":"SERIES","img":"img-021-c9004796.webp"},{"id":"galpin","cost":450,"name":"Sheriff Galpin","world":"Addams series","cat":"SERIES","img":"img-022-7aab327c.webp"},{"id":"rowan","cost":450,"name":"Rowan Laslow","world":"Addams series","cat":"SERIES","img":"img-024-d0be7d11.webp"},{"id":"lucaswalker","cost":450,"name":"Lucas Walker","world":"Addams series","cat":"SERIES","img":"img-025-d36081d2.webp"},{"id":"mayorwalker","cost":450,"name":"Mayor Walker","world":"Addams series","cat":"SERIES","img":"img-026-d282ed4a.webp"},{"id":"dexter","cost":700,"name":"Dexter","world":"Dexter series","cat":"SERIES","img":"img-028-4d013450.webp"},{"id":"masuka","cost":400,"name":"Masuka","world":"Dexter series","cat":"SERIES","img":"img-029-b11a920b.webp"},{"id":"batista","cost":450,"name":"Batista","world":"Dexter series","cat":"SERIES","img":"img-030-86b91761.webp"},{"id":"quinn","cost":500,"name":"Quinn","world":"Dexter series","cat":"SERIES","img":"img-031-93aaca93.webp"},{"id":"laguerta","cost":650,"name":"LaGuerta","world":"Dexter series","cat":"SERIES","img":"img-032-b5aa0409.webp"},{"id":"trinitykiller","cost":900,"name":"Trinity","world":"Dexter series","cat":"SERIES","img":"img-033-eeb23b5d.webp"},{"id":"rita","cost":450,"name":"Rita","world":"Dexter series","cat":"SERIES","img":"img-034-ae6c7e54.webp"},{"id":"harry","cost":600,"name":"Harry","world":"Dexter series","cat":"SERIES","img":"img-035-bf0266b7.webp"},{"id":"brian","cost":850,"name":"Brian","world":"Dexter series","cat":"SERIES","img":"img-036-60113a36.webp"},{"id":"hannah","cost":600,"name":"Hannah","world":"Dexter series","cat":"SERIES","img":"img-037-2e27b6c3.webp"},{"id":"lila","cost":700,"name":"Lila","world":"Dexter series","cat":"SERIES","img":"img-038-de711b34.webp"},{"id":"doakes","cost":650,"name":"Doakes","world":"Dexter series","cat":"SERIES","img":"img-039-ad93e339.webp"},{"id":"miguel","cost":850,"name":"Miguel","world":"Dexter series","cat":"SERIES","img":"img-040-d387be31.webp"},{"id":"isaak","cost":850,"name":"Isaak","world":"Dexter series","cat":"SERIES","img":"img-041-a3c2335b.webp"},{"id":"vogel","cost":700,"name":"Vogel","world":"Dexter series","cat":"SERIES","img":"img-042-feaa1b60.webp"},{"id":"jordanchase","cost":850,"name":"Jordan Chase","world":"Dexter series","cat":"SERIES","img":"img-043-bbe9d2e1.webp"},{"id":"oliversaxon","cost":850,"name":"Oliver Saxon","world":"Dexter series","cat":"SERIES","img":"img-044-6c82b68e.webp"},{"id":"kurtcaldwell","cost":850,"name":"Kurt Caldwell","world":"Dexter series","cat":"SERIES","img":"img-045-1e699760.webp"},{"id":"leonprater","cost":850,"name":"Leon Prater","world":"Dexter series","cat":"SERIES","img":"img-046-6fe51086.webp"},{"id":"harrisonmorgan","cost":700,"name":"Harrison Morgan","world":"Dexter series","cat":"SERIES","img":"img-047-dd73a0e9.webp"},{"id":"cody","cost":450,"name":"Cody","world":"Dexter series","cat":"SERIES","img":"img-049-4d7c7f4b.webp"},{"id":"tommatthews","cost":500,"name":"Tom Matthews","world":"Dexter series","cat":"SERIES","img":"img-051-5f58e1dc.webp"},{"id":"clintmckay","cost":500,"name":"Clint McKay","world":"Dexter series","cat":"SERIES","img":"img-052-0093f3b7.webp"},{"id":"hopper","cost":700,"name":"Hopper","world":"Stranger Things","cat":"SERIES","img":"img-054-d06baf1e.webp"},{"id":"steveh","cost":500,"name":"Steve","world":"Stranger Things","cat":"SERIES","img":"img-055-774d7dac.webp"},{"id":"eddie","cost":450,"name":"Eddie","world":"Stranger Things","cat":"SERIES","img":"img-056-e3a36f21.webp"},{"id":"eleven","cost":700,"name":"Eleven","world":"Stranger Things","cat":"SERIES","img":"img-057-8411e5fb.webp"},{"id":"mike","cost":400,"name":"Mike","world":"Stranger Things","cat":"SERIES","img":"img-058-05cf5a31.webp"},{"id":"dustin","cost":400,"name":"Dustin","world":"Stranger Things","cat":"SERIES","img":"img-059-486328a0.webp"},{"id":"lucas","cost":400,"name":"Lucas","world":"Stranger Things","cat":"SERIES","img":"img-060-273146a6.webp"},{"id":"will","cost":400,"name":"Will","world":"Stranger Things","cat":"SERIES","img":"img-061-61023707.webp"},{"id":"max","cost":450,"name":"Max","world":"Stranger Things","cat":"SERIES","img":"img-062-a417da36.webp"},{"id":"nancy","cost":500,"name":"Nancy","world":"Stranger Things","cat":"SERIES","img":"img-063-8be2f4bb.webp"},{"id":"jonathan","cost":450,"name":"Jonathan","world":"Stranger Things","cat":"SERIES","img":"img-064-64cace9f.webp"},{"id":"robin","cost":500,"name":"Robin","world":"Stranger Things","cat":"SERIES","img":"img-065-74df0838.webp"},{"id":"vecna","cost":950,"name":"Vecna","world":"Stranger Things","cat":"SERIES","img":"img-066-323af814.webp"},{"id":"billyh","cost":650,"name":"Billy","world":"Stranger Things","cat":"SERIES","img":"img-067-8c7e5368.webp"},{"id":"brenner","cost":800,"name":"Brenner","world":"Stranger Things","cat":"SERIES","img":"img-068-0badd172.webp"},{"id":"demogorgon","cost":900,"name":"Demogorgon","world":"Stranger Things","cat":"SERIES","img":"img-069-21f93323.webp"},{"id":"mindflayer","cost":1200,"name":"Mind Flayer","world":"Stranger Things","cat":"SERIES","img":"img-070-33dd4086.webp"},{"id":"murray","cost":500,"name":"Murray","world":"Stranger Things","cat":"SERIES","img":"img-071-b56c6a9f.webp"},{"id":"argyle","cost":450,"name":"Argyle","world":"Stranger Things","cat":"SERIES","img":"img-072-cca7c872.webp"},{"id":"kali","cost":700,"name":"Kali","world":"Stranger Things","cat":"SERIES","img":"img-073-45c1ebf1.webp"},{"id":"barb","cost":400,"name":"Barb","world":"Stranger Things","cat":"SERIES","img":"img-074-37cea6ab.webp"},{"id":"erica","cost":450,"name":"Erica","world":"Stranger Things","cat":"SERIES","img":"img-075-2b490ec4.webp"},{"id":"holly","cost":350,"name":"Holly","world":"Stranger Things","cat":"SERIES","img":"img-076-774a5a52.webp"},{"id":"mrclarke","cost":450,"name":"Mr. Clarke","world":"Stranger Things","cat":"SERIES","img":"img-077-da6612cc.webp"},{"id":"powell","cost":400,"name":"Powell","world":"Stranger Things","cat":"SERIES","img":"img-078-948b1d28.webp"},{"id":"callahan","cost":400,"name":"Callahan","world":"Stranger Things","cat":"SERIES","img":"img-079-069dc680.webp"},{"id":"bobnewby","cost":450,"name":"Bob","world":"Stranger Things","cat":"SERIES","img":"img-080-ed087284.webp"},{"id":"karen","cost":400,"name":"Karen","world":"Stranger Things","cat":"SERIES","img":"img-081-b2a0a054.webp"},{"id":"ted","cost":350,"name":"Ted","world":"Stranger Things","cat":"SERIES","img":"img-082-f70da416.webp"},{"id":"lonnie","cost":400,"name":"Lonnie Byers","world":"Stranger Things","cat":"SERIES","img":"img-083-032b6844.webp"},{"id":"alexei","cost":500,"name":"Alexei","world":"Stranger Things","cat":"SERIES","img":"img-084-789b84b0.webp"},{"id":"samowens","cost":500,"name":"Sam Owens","world":"Stranger Things","cat":"SERIES","img":"img-085-449dda9a.webp"},{"id":"homelander","cost":2500,"name":"Homelander","world":"The Boys","cat":"SERIES","img":"img-088-2fd658fe.webp"},{"id":"billybutcher","cost":650,"name":"Billy Butcher","world":"The Boys","cat":"SERIES","img":"img-089-13225550.webp"},{"id":"hughie","cost":600,"name":"Hughie Campbell","world":"The Boys","cat":"SERIES","img":"img-090-ce3b55b2.webp"},{"id":"mothersmilk","cost":600,"name":"Mother's Milk","world":"The Boys","cat":"SERIES","img":"img-092-4c66a881.webp"},{"id":"atrain","cost":900,"name":"A-Train","world":"The Boys","cat":"SERIES","img":"img-094-0955dafc.webp"},{"id":"soldierboy","cost":2400,"name":"Soldier Boy","world":"The Boys","cat":"SERIES","img":"img-095-b6bafe1f.webp"},{"id":"thedeep","cost":650,"name":"The Deep","world":"The Boys","cat":"SERIES","img":"img-096-997ba4f3.webp"},{"id":"blacknoir","cost":2200,"name":"Black Noir","world":"The Boys","cat":"SERIES","img":"img-099-b99246ca.webp"},{"id":"stanedgar","cost":700,"name":"Stan Edgar","world":"The Boys","cat":"SERIES","img":"img-145-1e142516.webp"},{"id":"translucent","cost":700,"name":"Translucent","world":"The Boys","cat":"SERIES","img":"img-146-eb8d0ea5.webp"},{"id":"lamplighter","cost":700,"name":"Lamplighter","world":"The Boys","cat":"SERIES","img":"img-147-5579c49b.webp"},{"id":"bluehawk","cost":700,"name":"Blue Hawk","world":"The Boys","cat":"SERIES","img":"img-148-aca2c98a.webp"},{"id":"gunpowder","cost":500,"name":"Gunpowder","world":"The Boys","cat":"SERIES","img":"img-149-982977e2.webp"},{"id":"termite","cost":500,"name":"Termite","world":"The Boys","cat":"SERIES","img":"img-150-30e343cc.webp"},{"id":"eagle","cost":500,"name":"Eagle the Archer","world":"The Boys","cat":"SERIES","img":"img-151-83552bd6.webp"},{"id":"mesmer","cost":500,"name":"Mesmer","world":"The Boys","cat":"SERIES","img":"img-152-45acf44f.webp"},{"id":"ezekiel","cost":500,"name":"Ezekiel","world":"The Boys","cat":"SERIES","img":"img-153-1e1d2383.webp"},{"id":"lovesausage","cost":500,"name":"Love Sausage","world":"The Boys","cat":"SERIES","img":"img-154-65f5ebac.webp"},{"id":"andreanderson","cost":700,"name":"Andre Anderson","world":"Gen V / The Boys","cat":"SERIES","img":"img-155-b40abb60.webp"},{"id":"samriordan","cost":700,"name":"Sam Riordan","world":"Gen V / The Boys","cat":"SERIES","img":"img-156-be058de1.webp"},{"id":"luke","cost":700,"name":"Luke Sullivan","world":"Street Fighter game","cat":"GAMES","img":"img-123-2a6c95e4.webp"},{"id":"jamie","cost":700,"name":"Jamie Siu","world":"Street Fighter game","cat":"GAMES","img":"img-124-64f52afb.webp"},{"id":"deejay","cost":700,"name":"Dee Jay","world":"Street Fighter game","cat":"GAMES","img":"img-125-d92fc88f.webp"},{"id":"ehonda","cost":700,"name":"E. Honda","world":"Street Fighter game","cat":"GAMES","img":"img-126-557b34ec.webp"},{"id":"blanka","cost":700,"name":"Blanka","world":"Street Fighter game","cat":"GAMES","img":"img-127-cff57190.webp"},{"id":"dhalsim","cost":700,"name":"Dhalsim","world":"Street Fighter game","cat":"GAMES","img":"img-128-fc731995.webp"},{"id":"zangief","cost":700,"name":"Zangief","world":"Street Fighter game","cat":"GAMES","img":"img-129-e01dea1c.webp"},{"id":"rashid","cost":700,"name":"Rashid","world":"Street Fighter game","cat":"GAMES","img":"img-130-60af3b5e.webp"},{"id":"ed","cost":700,"name":"Ed","world":"Street Fighter game","cat":"GAMES","img":"img-131-0fe84590.webp"},{"id":"terry","cost":700,"name":"Terry Bogard","world":"Street Fighter game","cat":"GAMES","img":"img-132-7024bee4.webp"},{"id":"akuma","cost":2400,"name":"Akuma","world":"Street Fighter game","cat":"GAMES","img":"img-133-cc01547f.webp"},{"id":"vega","cost":900,"name":"Vega","world":"Street Fighter game","cat":"GAMES","img":"img-134-18f14f5c.webp"},{"id":"balrog","cost":900,"name":"Balrog","world":"Street Fighter game","cat":"GAMES","img":"img-135-48279d5a.webp"},{"id":"sagat","cost":900,"name":"Sagat","world":"Street Fighter game","cat":"GAMES","img":"img-136-31101a2c.webp"},{"id":"seth","cost":2400,"name":"Seth","world":"Street Fighter game","cat":"GAMES","img":"img-137-754f5836.webp"},{"id":"gill","cost":2400,"name":"Gill","world":"Street Fighter game","cat":"GAMES","img":"img-138-bbab96eb.webp"},{"id":"urien","cost":2400,"name":"Urien","world":"Street Fighter game","cat":"GAMES","img":"img-139-b6952174.webp"},{"id":"fang","cost":900,"name":"F.A.N.G.","world":"Street Fighter game","cat":"GAMES","img":"img-140-ff7a3a48.webp"},{"id":"jp","cost":2400,"name":"JP","world":"Street Fighter game","cat":"GAMES","img":"img-141-bd1ae9e9.webp"},{"id":"necalli","cost":900,"name":"Necalli","world":"Street Fighter game","cat":"GAMES","img":"img-142-8bc4e356.webp"},{"id":"abigail","cost":900,"name":"Abigail","world":"Street Fighter game","cat":"GAMES","img":"img-143-0d12a1e5.webp"},{"id":"rolento","cost":900,"name":"Rolento","world":"Street Fighter game","cat":"GAMES","img":"img-144-40bde580.webp"},{"id":"wednesday-max","cost":50,"name":"Wednesday MAX","world":"Addams series","cat":"MAX","img":"img-184-941761c3.webp"},{"id":"debra-max","cost":120,"name":"Debra MAX","world":"Dexter series","cat":"MAX","img":"img-185-44fc18ae.webp"},{"id":"joyce-max","cost":250,"name":"Joyce MAX","world":"Stranger Things","cat":"MAX","img":"img-186-33fa37c1.webp"},{"id":"starlight-max","cost":450,"name":"Starlight MAX","world":"The Boys","cat":"MAX","img":"img-187-96fe9b0d.webp"},{"id":"lydia-max","cost":1200,"name":"Lydia MAX","world":"Breaking Bad","cat":"MAX","img":"img-188-b1010668.webp"},{"id":"luna-max","cost":1800,"name":"Luna MAX","world":"Harry Potter films","cat":"MAX","img":"img-189-9b09fb3c.webp"}];
 const CAT_IMG={};function catImg(c){if(!c.img)return null;if(!CAT_IMG[c.id]){const i=new Image();i.decoding='async';i.src='assets/cards/'+c.img;CAT_IMG[c.id]=i}const i=CAT_IMG[c.id];return i.complete&&i.naturalWidth?i:null}
-const FORGE_BG={obsidian:'forge-obsidiana',sapphire:'forge-safira',ruby:'forge-rubi',emerald:'forge-esmeralda',amethyst:'forge-ametista'};
+const FORGE_BG={obsidian:'forge-obsidiana-padrao-ametista',sapphire:'forge-safira-padrao-ametista',ruby:'forge-rubi-padrao-ametista',emerald:'forge-esmeralda-padrao-ametista',amethyst:'forge-ametista-fundo-inteiro'}; /* 5 forjas APROVADAS 22/12 19:16-19:18: textura fundo inteiro, bigorna mesma posicao, sem botoes/icones/texto; so textura e cor mudam */
 /* Card level -> grade: LV1=C ... LV15=000 MAX. One level = one grade step. */
 const gradeIdx=lv=>Math.max(0,Math.min(14,(lv||1)-1));
 const gradeOf=lv=>GRADES[gradeIdx(lv)];
@@ -360,7 +360,8 @@ function ensureEconomy(){if(!P)return;
  if(P.runes==null)P.runes=1;                        /* primeira runa p/ encantar */
  if(!P.suitTokens){P.suitTokens={heart:1,gold:1,sword:1,tool:1}}
  SUIT_DEFS.forEach(d=>{if(P.suitTokens[d[0]]==null)P.suitTokens[d[0]]=0});
- if(P.envelopesOpened==null)P.envelopesOpened=0}
+ if(P.envelopesOpened==null)P.envelopesOpened=0;
+ if(!P.cardSuits)P.cardSuits={} /* naipe adquirido por carta individual */}
 function toast(msg){rewardToast=msg;rewardToastT=2.6;
  floaters.push({x:W/2,y:H*.22,s:msg,life:1.6,size:21,color:'#ffe98a'})}
 function grantReward(source,opts={}){if(!P)return '';
@@ -397,6 +398,15 @@ function buyEnvelope(){ensureEconomy();
  if(S.credits<250){S.lastAction='Gold envelope costs 250 credits — you have '+Math.floor(S.credits);S.shake=.3;return false}
  S.credits-=250;P.envelopes++;toast('+1 GOLD ENVELOPE');sfx('magic');markDirty();
  S.lastAction='Bought 1 gold envelope for 250 credits — tap OPEN';return true}
+const cardSuit=id=>(P&&P.cardSuits&&P.cardSuits[id])||null;
+function acquireSuitForCard(su,bride){ensureEconomy();bride=bride||BRIDES[S.albumCard];
+ if(!brideUnlocked(bride)){S.lastAction='Marry '+bride.name+' first — then she acquires a suit';return false}
+ if(cardSuit(bride.id)===su){S.lastAction=bride.name+' already has the '+su+' suit';return false}
+ if((P.suitTokens[su]||0)>=1)P.suitTokens[su]--;
+ else if(S.credits>=200)S.credits-=200;
+ else{S.lastAction='Acquire '+su+' suit for '+bride.name+': need 1 token or 200 credits';S.shake=.3;return false}
+ P.cardSuits[bride.id]=su;toast(bride.name+' acquired '+su.toUpperCase()+' SUIT');sfx('magic');markDirty();
+ S.lastAction=bride.name+' (individual card) now has the '+su+' suit — ready for DUAL fusion';return true}
 function buySuit(su){ensureEconomy();
  if(S.credits<200){S.lastAction='Suit token costs 200 credits — you have '+Math.floor(S.credits);S.shake=.3;return false}
  S.credits-=200;P.suitTokens[su]=(P.suitTokens[su]||0)+1;
@@ -471,14 +481,20 @@ function drawGate(now){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H); /* loading
  txt('No fake scoreboard. Your level, Boost and credits',W/2,H-96,12,'#ccc');
  txt('come from the server, inside Telegram.',W/2,H-74,12,'#ccc')}
 function hud(){rr(10,10,W-20,58,16,'rgba(5,5,10,.86)','#d4af37');
- fit('heartIcon',34,39,36,36,1,0,true);
- txt('UID-000',58,28,19,'#ffd700','left',900);
- txt(`LV ${S.level} • BOOST ${S.boost}${saveStatus?' • '+saveStatus:''}`,58,53,11,'#fff','left');
- fit('envelope',W-150,29,30,26);txt(Math.floor(S.credits).toLocaleString(),W-130,29,15,'#ffd700','left');
- fit('energy',W-150,54,22,22,1,0,true);txt(`${Math.floor(S.energy)}/${energyMax()}`,W-134,54,11,'#fff','left');
- fit('heartIcon',W-72,54,22,22,1,0,true);txt(`${S.heartTap}/100`,W-56,54,11,'#ff9ec4','left');
- ensureEconomy();xfit('forge-rune',196,54,20,20,.95,0,true);txt(''+(P?P.runes:0),210,54,11,'#c792ff','left',900);
- fit('envelope',234,54,22,18);txt(''+(P?P.envelopes:0),248,54,11,'#ffd700','left',900)}
+ fit('heartIcon',34,39,38,38,1,0,true);
+ txt('UID-000',54,28,13,'#ffd700','left',900);
+ txt(`LV ${S.level}`,54,53,11,'#fff','left',900);
+ /* HEART BOOST em destaque, com icone e nome, sem sobrepor UID/LV */
+ rr(126,16,104,46,14,'rgba(120,10,50,.88)','#ff5f8f',2.5);
+ fit('heartIcon',144,39,30,30,1,Math.sin(performance.now()/400)*.08,true);
+ txt('HEART BOOST',160,30,9,'#ffb3c8','left',900);
+ txt('× '+S.boost,160,50,17,'#fff','left',900);
+ fit('star',W-148,29,24,24,1,0,true);txt(Math.floor(S.credits).toLocaleString(),W-132,29,15,'#ffd700','left');
+ txt('credits',W-132,45,9,'#ffe98a','left');
+ ensureEconomy();
+ fit('energy',232,54,18,18,1,0,true);txt(''+Math.floor(S.energy),244,54,10,'#fff','left');
+ xfit('forge-rune',292,54,16,16,.95,0,true);txt('runes '+(P?P.runes:0),303,54,10,'#c792ff','left',900);
+ fit('envelope',364,54,20,16);txt('env '+(P?P.envelopes:0),377,54,10,'#ffd700','left',900)}
 const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['duel','⚔ DUEL'],['battle','BATTLE'],['forge','FORGE'],['more','SHOP']];
 function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');const ti=ready('tabBar');if(ti){ctx.save();ctx.globalAlpha=.14;ctx.drawImage(ti,8,y,W-16,56);ctx.restore()}
  tabs.forEach((t,i)=>{const w=(W-16)/tabs.length,x=8+i*w;
@@ -580,12 +596,20 @@ function drawCardBack(bride,cx,cy,w,h,now,animate=false){
  const rx=lerp(cx,lerp(rightX,leftX,sw),pres),ryy=lerp(ly,ly-arc,pres);
  if(animate&&!reduced&&(S.logoPresent<1||(S.logoSwap>.02&&S.logoSwap<.98))&&Math.random()<DT*26){
   sparkle(lx,lyy,2);sparkle(rx,ryy,2)}
- fit(BRIDE_LOGO[bride.id],lx,lyy,lw*lsc,lh*lsc,a,-lrot,false);
- if(partner)fit(BRIDE_LOGO[partner.id],rx,ryy,lw*lsc,lh*lsc,a,lrot,false);
- else xfit('sigil-heart',rx,ryy,lw*.6*lsc,lw*.6*lsc,a,lrot,true);
+ if(partner){ /* DUAL: 2 personagens, 2 universos, 2 selos, 2 naipes */
+  fit(BRIDE_LOGO[bride.id],lx,lyy,lw*lsc,lh*lsc,a,-lrot,false);
+  fit(BRIDE_LOGO[partner.id],rx,ryy,lw*lsc,lh*lsc,a,lrot,false);
+  const sA=cardSuit(bride.id)||BRIDE_SUIT[bride.id],sB=cardSuit(partner.id)||BRIDE_SUIT[partner.id];
+  fit((SUIT_DEFS.find(d=>d[0]===sA)||[])[2],lx,lyy-lh*.78,24,24,a,0,true);
+  fit((SUIT_DEFS.find(d=>d[0]===sB)||[])[2],rx,ryy-lh*.78,24,24,a,0,true);
+ }else{ /* SINGLE wedding card: 1 universe seal only, never dual */
+  fit(BRIDE_LOGO[bride.id],cx,lyy-10,lw*1.25*lsc,lh*1.25*lsc,a,0,false);
+  const sA=cardSuit(bride.id);
+  if(sA)fit((SUIT_DEFS.find(d=>d[0]===sA)||[])[2],cx,lyy-lh*.95,26,26,a,0,true);
+ }
  const hs=Math.max(26,w*.15)+Math.sin(now/360)*2;
  fit('heartIcon',cx,ly,hs,hs,.98,0,true); /* selo coracao do casal, corredor livre */
- txt('tap logos to swap sides',cx,y+h*.928,Math.max(8.5,w*.042),'rgba(255,233,138,.85)');
+ txt(partner?'DUAL CARD — 2 seals • 2 suits • tap logos to swap':'SINGLE CARD — 1 universe seal • suit: '+(cardSuit(bride.id)||'none yet (FORGE)'),cx,y+h*.928,Math.max(8.5,w*.042),'rgba(255,233,138,.85)');
  txt('@copiemeuprompt',cx,y+h*.965,Math.max(9,w*.046),'rgba(255,233,138,.9)')}
 function updateFlip(){if(S.flipT<1){S.flipT=Math.min(1,S.flipT+DT/.78);
   S.flip=lerp(S.flipFrom,S.flipTarget,easeInOut(S.flipT));
@@ -628,6 +652,7 @@ function drawZoom(now){if(!zoom)return;
    lines.push('Battle damage: base + LV '+lv+' + gems '+(gemN*2)+' + enchant '+(ench?3:0)+' = +'+(lv+gemN*2+(ench?3:0)));
    lines.push('Gem slots: '+gemN+'/5'+(gemN?' ('+slots.filter(Boolean).map(t=>gemTypeOf(t)).join(', ')+')':' — forge gems in FORGE → GEMS'));
    lines.push('Enchant: '+(ench?ench+' (+3 damage)':'none — FORGE → ENCHANT'));
+   lines.push('Suit (individual): '+(cardSuit(bride.id)||'none — acquire in FORGE → FUSION'));
    lines.push('Fused with: '+(fused.length?fused.join(', '):'none — FORGE → FUSION'));
    lines.push('Player LV '+S.level+' • Boost '+S.boost+' • Credits '+Math.floor(S.credits).toLocaleString());
   }else if(cat){const owned=P.unlocked.includes(cat.id)||(cat.cat==='MAX'&&P.unlocked.includes(cat.id.replace('-max','')));
@@ -698,9 +723,8 @@ function drawCatalogBack(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
   ctx.strokeStyle='rgba(255,215,0,.45)';ctx.lineWidth=1.5;ctx.stroke();
   txt('+',gx,gy,gr*1.1,'rgba(255,233,138,.75)','center',900)}
  const lw=w*.34,ly=y+h*.885,logo=catalogLogo(c);
- if(logo)fit(logo,x+w*.04+lw/2,ly,lw,lw*.42,1,0,false);
- else xfit('sigil-left',x+w*.04+lw/2,ly,lw*.6,lw*.6,1,0,true);
- xfit('sigil-heart',x+w*.96-lw/2,ly,lw*.6,lw*.6,1,0,true);
+ if(logo)fit(logo,cx,ly,lw*1.25,lw*.52,1,0,false); /* single card: 1 seal */
+ else xfit('sigil-left',cx,ly,lw*.6,lw*.6,1,0,true);
  fit('heartIcon',cx,ly,Math.max(26,w*.15),Math.max(26,w*.15),.98,0,true);
  txt('@copiemeuprompt',cx,y+h*.965,Math.max(9,w*.046),'rgba(255,233,138,.9)')}
 
@@ -820,7 +844,7 @@ function drawTap(now){drawBackdrop();buttons.length=0;hud();goal();
  txt(`Taps ${S.taps} • Combo ×${S.combo} • +${tapMult()*(weddingActive()?2:1)} credits/tap`,cx,cy+size/2+58,13,'#eee');
  const eb=BRIDES[S.albumCard],elv=brideLv(eb),egi=gradeIdx(elv);
  const ecost=Math.max(1,elv),enext=egi<14?GRADES[egi+1]:null;
- const py=Math.max(cy+size/2+132,H-318);
+ const py=Math.max(cy+size/2+118,H-352);
  button('weddingBoost',weddingActive()?`💍 WEDDING BOOST x2 ACTIVE — ${weddingLeft()}s`:weddingReady()?'💍 WEDDING BOOST x2 for 30s — TAP!':`💍 Wedding recharging ${weddingCdLeft()}s • spend 1 Heart Boost (${S.boost})`,28,py-56,W-56,46,13);
  panel(18,py,W-36,112);
  txt('HOW TO EVOLVE',W/2,py+17,12,'#9be7ff','center',900);
@@ -833,9 +857,16 @@ function drawTap(now){drawBackdrop();buttons.length=0;hud();goal();
  txt(S.boost>=ecost&&brideUnlocked(eb)?'Ready: tap UPGRADE below ✓'
    :`Need ${Math.max(0,ecost-S.boost)} more Boost — ${100-S.heartTap} Heart TAP to next`,W/2,py+97,11,'#ff9ec4');
  buttons.push({id:'goAlbum',x:18,y:py,w:W-36,h:112});
- const bw=W-56,by=H-162;
+ /* proximas tabelas + loja, de volta no TAP */
+ const nb2=BRIDES.find(b=>!brideUnlocked(b));
+ txt(`NEXT: LV ${S.level+1} • +1 Heart Boost in ${100-S.heartTap} taps${nb2?' • marry '+nb2.name+' '+nb2.cost+' credits':''}`,W/2,py+126,11,'#9be7ff','center',900);
+ const bw3t=(W-52)/3;
+ button('goShop','⭐ SHOP',16,py+138,bw3t,40,13);
+ button('goEnvelopes','✉ ENVELOPES',20+bw3t,py+138,bw3t,40,11);
+ button('goCards','📚 CARDS',24+2*bw3t,py+138,bw3t,40,12);
+ const bw=W-56,by=H-150;
  statusBar(28,by,bw,30,S.heartTap/100,`HEART TAP ${S.heartTap}/100 — ${100-S.heartTap} taps = +1 Boost`,'#ffb347');
- button('useBoost',brideUnlocked(eb)?`UPGRADE ${eb.name}: LV ${elv}→${elv+1} • COST ${ecost} BOOST`:`MARRY ${eb.name} FIRST`,W/2-165,H-124,330,50,13);
+ button('useBoost',brideUnlocked(eb)?`UPGRADE ${eb.name}: LV ${elv}→${elv+1} • COST ${ecost} BOOST`:`MARRY ${eb.name} FIRST`,W/2-165,H-112,330,44,13);
  nav()}
 /* ---- MARRY / UNLOCK ---- */
 function marry(){const b=BRIDES[S.brideIdx];if(!b||brideUnlocked(b)){S.lastAction='Already married';return false}
@@ -865,7 +896,6 @@ function drawMarry(now){drawBackdrop();buttons.length=0;hud();goal();
  const ULOGO={debra:'logo-dexter',starlight:'logo-the-boys',wednesday:'logo-wednesday',joyce:'logo-stranger-things',widow:'logo-avengers'};
  if(!unlocked){xfit('ui-album-locked',cx+w/2-30,y+26,42,42,.97,0,true);
   txt('LOCKED',cx+w/2-30,y+56,10,'#ffd700','center',900)}
- xfit('seal',cx-w/2+6,y+22,44,44,.95,Math.sin(now/700)*.08,true);
  if(S.ringAnim>0){S.ringAnim=Math.max(0,S.ringAnim-.55*DT);
   drawHalo(cx,cy,w*.62,now,'255,120,170');
   if(!reduced&&Math.random()<DT*16){const a=now/380;
@@ -1008,11 +1038,12 @@ function drawDuel(now){drawBackdrop();buttons.length=0;hud();goal();
  /* PADRAO APROVADO do duelo: o TIPO das cartas duplas envolvidas
     (sigilo coracoes + naipes dos dois lados + slots de gema),
     definido AQUI no duelo — nao na fusao. */
- const mySuit=BRIDE_SUIT[mine.id]||'heart',rvSuit=BRIDE_SUIT[rival.id]||'sword';
+ const mySuit=cardSuit(mine.id)||BRIDE_SUIT[mine.id]||'heart',rvSuit=cardSuit(rival.id)||BRIDE_SUIT[rival.id]||'sword';
  const suitName=k=>(SUIT_DEFS.find(d=>d[0]===k)||[])[1]||k;
  const suitImg=k=>(SUIT_DEFS.find(d=>d[0]===k)||[])[2];
  const dty=hy+62;panel(14,dty-32,W-28,72);
- txt('DUAL TYPE',W/2,dty-16,10,'#9be7ff','center',900);
+ txt('DUAL TYPE — 2 characters • 2 universes • 2 seals • 2 suits',W/2,dty-16,10,'#9be7ff','center',900);
+ fit(BRIDE_LOGO[rival.id],W/2-118,dty-16,64,22,.95,0,false);fit(BRIDE_LOGO[mine.id],W/2+118,dty-16,64,22,.95,0,false);
  fit(suitImg(rvSuit),W/2-118,dty+8,34,34,.98,0,true);
  txt(suitName(rvSuit),W/2-118,dty+30,10,'#ff99aa','center',900);
  xfit('sigil-heart',W/2,dty+4,120,64,.98,0,true);
@@ -1234,11 +1265,10 @@ function fuseCards(){ensureEconomy();const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
  if(!brideUnlocked(A)||!brideUnlocked(B)){S.lastAction='Both cards must be married/unlocked';return false}
  const id='fused-'+[A.id,B.id].sort().join('-');
  if(P.fusedCards.some(c=>c.id===id)){S.lastAction='Already fused: '+A.name+' + '+B.name;return false}
- const need=[S.suits[0],S.suits[1]];
- for(const su of need){if((P.suitTokens[su]||0)<1){
-  S.lastAction='Need 1 '+su+' suit token to fuse — buy below (200) or win DUEL/BATTLE/ENVELOPE';
-  S.shake=.3;floaters.push({x:W/2,y:H*.3,s:'NEED '+su.toUpperCase()+' SUIT',life:1.2,size:22,color:'#ff8fab'});return false}}
- need.forEach(su=>P.suitTokens[su]--);
+ const need=[cardSuit(A.id),cardSuit(B.id)]; /* 2 personagens, 2 universos, 2 selos, 2 naipes */
+ if(!need[0]||!need[1]){const who=!need[0]?A:B;
+  S.lastAction=who.name+' has NO suit yet — tap her suit below (ACQUIRE) before DUAL fusion';
+  S.shake=.3;floaters.push({x:W/2,y:H*.3,s:who.name.toUpperCase()+' NEEDS A SUIT',life:1.2,size:22,color:'#ff8fab'});return false}
  P.fusedCards.push({id,a:A.id,b:B.id,suits:need.slice(),at:Date.now()});
  if(!P.fusedWith.includes(B.id))P.fusedWith.push(B.id);
  S.forgeAnim=1;sfx('boost');S.flash=.6;S.shake=.3;celebrate(W/2,H*.3);
@@ -1324,14 +1354,14 @@ function drawForge(now){
   rr(10,434,W-20,138,16,'rgba(4,2,12,.78)','#d4af37');
   const bw4=(W-52)/4;
   ensureEconomy();
-  txt('SUIT TOKENS — tap suit to pick pair • BUY = acquire (200 credits)',W/2,440,10.5,'#9be7ff','center',900);
+  txt('ACQUIRE SUIT for '+A.name+' (left) / '+B.name+' (right) — token or 200',W/2,440,10.5,'#9be7ff','center',900);
   SUITS.forEach((su,i)=>{const x=16+i*(bw4+4),sel=S.suits.includes(su[0]);
    rr(x,448,bw4,44,12,sel?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',sel?'#ffd700':'#777');
    fit(su[2],x+bw4/2-14,470,26,26,1,0,true);
    txt(su[1]+' ×'+(P.suitTokens[su[0]]||0),x+bw4/2+10,470,11,sel?'#ffd700':'#ddd','center',900);
    buttons.push({id:'suit'+i,x,y:448,w:bw4,h:44});
-   button('buySuit'+i,'BUY 200',x+2,496,bw4-4,30,10)});
-  const dk=dualKey();if(dk)fit(dk,W/2-150,540,54,40,.98,0,true);fit(dragonKey(),W/2+150,540,54,40,.98,0,true);txt(`Pair ${S.suits.join(' + ')} (+${S.dualPower} battle) • Fused ${(P.fusedCards||[]).length} • fusion uses 1 token of each`,W/2,540,11,'#ffd700');
+   button('buySuit'+i,'→ '+B.name,x+2,496,bw4-4,30,10)});
+  const dk=dualKey();if(dk)fit(dk,W/2-150,540,54,40,.98,0,true);fit(dragonKey(),W/2+150,540,54,40,.98,0,true);txt(`${A.name}: ${cardSuit(A.id)||'NO SUIT'} + ${B.name}: ${cardSuit(B.id)||'NO SUIT'} • DUAL = 2 seals + 2 suits`,W/2,540,11,'#ffd700');
   const fusedNames=(P.fusedCards||[]).map(c=>{const a=BRIDES.find(b=>b.id===c.a),b=BRIDES.find(b=>b.id===c.b);return (a?a.name:c.a)+' × '+(b?b.name:c.b)});
   txt(fusedNames.length?'Your fused cards: '+fusedNames.join(' • '):'No fused card yet — pick A and B, tap FUSE CARDS',W/2,562,11,'#c792ff');
  }else if(forgePanel==='gems'){
@@ -1566,11 +1596,20 @@ function drawInventory(now){if(!invOpen)return;
  rr(x,y,pw,ph,18,'rgba(6,5,16,.98)','#d4af37');glowBorder(now,x,y,pw,ph,18);
  const owned=CATALOG.filter(c=>P.unlocked.includes(c.id)||P.unlocked.includes(c.id.replace('-max',''))).length;
  txt('📚 CARD CATALOG — ALL CATEGORIES',W/2,y+24,16,'#ffd700','center',900);
- txt(`Owned ${owned}/${CATALOG.length} • locked visible • 1 tap BIG • 2 taps BACK • 3 taps STATUS`,W/2,y+46,10.5,'#ffe98a');
+ ensureEconomy();
+ const lockedN=CATALOG.length-owned;
+ const gemBag=S.gems.reduce((a,g)=>a+gemCount(g.type),0),gemSock=S.gems.reduce((a,g)=>a+socketed(g.type),0);
+ const ownedBrides=BRIDES.filter(b=>brideUnlocked(b));
+ const enchElig=ownedBrides.filter(b=>!P.cardEnchants[b.id]).length;
+ const gemElig=ownedBrides.filter(b=>cardSlots(b.id).some(x=>!x)).length;
+ const boostElig=ownedBrides.filter(b=>brideLv(b)<15).length;
+ txt(`Cards owned ${owned}/${CATALOG.length} • 🔒 locked ${lockedN} • fused ${(P.fusedCards||[]).length}`,W/2,y+42,11,'#ffe98a','center',900);
+ txt(`💎 gems bag ${gemBag} + in cards ${gemSock} • runes ${P.runes} • ✉ envelopes ${P.envelopes} • ❤ Heart Boost ×${S.boost}`,W/2,y+58,10.5,'#9be7ff','center',900);
+ txt(`Eligible: ✨ enchant ${enchElig} • 💎 slots ${gemElig} • ❤ Boost ${boostElig}`,W/2,y+74,10.5,'#c792ff','center',900);
  const cats=['ALL','WEDDINGS','SERIES','MOVIES','MARVEL','STREET','GAMES','MAX'];
  const catMatch=c=>catSel==='ALL'?true:catSel==='MARVEL'?(c.world||'').includes('Marvel')
   :catSel==='STREET'?(c.world||'').includes('Street Fighter'):c.cat===catSel;
- cats.forEach((c,i)=>{const cw=(pw-24)/4,bx=x+12+(i%4)*cw,by=y+56+Math.floor(i/4)*36;
+ cats.forEach((c,i)=>{const cw=(pw-24)/4,bx=x+12+(i%4)*cw,by=y+84+Math.floor(i/4)*36;
   const label=c==='STREET'?'STREET FIGHTER':c;
   if(catSel===c)rr(bx+1,by,cw-2,32,10,'rgba(212,175,55,.5)','#ffd700');
   else rr(bx+1,by,cw-2,32,10,'rgba(0,0,0,.65)','#665522');
@@ -1579,8 +1618,8 @@ function drawInventory(now){if(!invOpen)return;
  const list=CATALOG.filter(catMatch);
  const per=4,pages=Math.max(1,Math.ceil(list.length/per));catPage=clamp(catPage,0,pages-1);
  list.slice(catPage*per,catPage*per+per).forEach((c,i)=>{
-  const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2,ch=224;
-  const cx=x+14+cw/2+col*(cw+8),cy=y+132+ch/2+row*(ch+8);
+  const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2,ch=212;
+  const cx=x+14+cw/2+col*(cw+8),cy=y+160+ch/2+row*(ch+8);
   const isOwned=P.unlocked.includes(c.id)||(c.cat==='MAX'&&P.unlocked.includes(c.id.replace('-max','')));
   const lv=Math.floor(Number(P.cardLevels[c.id]||P.cardLevels[c.id.replace('-max','')])||0);
   const gi=gradeIdx(Math.max(1,lv)),cardW=ch*.5625;
@@ -1597,12 +1636,15 @@ function drawInventory(now){if(!invOpen)return;
   while(nm.length>4&&ctx.measureText(nm).width>cardW-10)nm=nm.slice(0,-2);
   txt(nm,cx,cy+ch*.315,13,'#ffd700','center',900);
   txt(isOwned?`OWNED${lv?' • LV '+lv:''}`:(c.cat==='MAX'?'marry base card':c.cost+' credits'),cx,cy+ch*.395,11,isOwned?'#7dffb0':'#ff9ec4');
+  {const cs=cardSuit(c.id),en=P.cardEnchants&&P.cardEnchants[c.id];
+   const gn=cardSlots(c.id).filter(Boolean).length;
+   txt((en?'✨ enchanted ':'')+(gn?'💎'+gn+'/5 ':'')+(cs?cs+' suit':isOwned?'no suit yet':''),cx,cy+ch*.445,9.5,'#c792ff','center',900)}
   buttons.push({id:'catCard-'+c.id,x:cx-cw/2,y:cy-ch/2,w:cw,h:ch})});
- const gy=y+132+2*232+8;
+ const gy=y+160+2*220+6;
  txt(catDetail?catDetail:`${catSel}: ${list.length} cards • page ${catPage+1}/${pages}`,W/2,gy,11,'#9be7ff');
  const fusedNames=(P.fusedCards||[]).map(c=>{const a=BRIDES.find(b=>b.id===c.a),b=BRIDES.find(b=>b.id===c.b);return (a?a.name:c.a)+' × '+(b?b.name:c.b)});
  txt(`Boost ${S.boost} • gems ${S.gems.map(gm=>gm.n+' '+gemCount(gm.type)).join(' • ')}`,W/2,gy+20,9.5,'#ffe98a');
- txt(fusedNames.length?'Fused: '+fusedNames.join(' • '):'Fused: none yet (FORGE → FUSION)',W/2,gy+38,9.5,'#c792ff');
+ txt('Suit tokens: '+SUIT_DEFS.map(d=>d[1]+' ×'+(P.suitTokens[d[0]]||0)).join(' • '),W/2,gy+38,9.5,'#c792ff');
  button('catPrev','◀ PAGE',x+14,y+ph-54,104,42,12);
  button('invClose','CLOSE ✕',W/2-52,y+ph-54,104,42,12);
  button('catNext','PAGE ▶',x+pw-118,y+ph-54,104,42,12)}
@@ -1663,15 +1705,14 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='u
  else if(id==='cardPrev'){S.albumCard=(S.albumCard+BRIDES.length-1)%BRIDES.length;S.flip=0;S.flipTarget=0;S.flipT=1}
  else if(id==='cardNext'){S.albumCard=(S.albumCard+1)%BRIDES.length;S.flip=0;S.flipTarget=0;S.flipT=1}
  else if(id==='fuse')fuse();else if(id==='imbuir')imbuir();else if(id==='desimbuir')desimbuir();
- else if(id.startsWith('suit')){const s=SUITS[+id.slice(4)][0];
-  if(S.suits[0]===s)S.suits[0]=S.suits[1];S.suits[1]=s;S.lastAction=`Fusion pair: ${S.suits.join(' + ')} — tap FUSE`}
+ else if(id.startsWith('suit')){acquireSuitForCard(SUITS[+id.slice(4)][0],BRIDES[S.fuseA])}
  else if(id.startsWith('slot')){const si=+id.slice(4);
   if(cardSlots(BRIDES[S.albumCard].id)[si])desimbuir(si);
   else{S.imbuirArm=1;imbuir(si)}}
  else if(id.startsWith('gem')){S.gemSel=+id.slice(3);S.imbuirArm=0;S.anvilVar=Math.floor(Math.random()*3)}
  else if(id.startsWith('panel-')){morePanel=id.slice(6);if(morePanel==='online')refreshOnline()}
  else if(id==='buyEnvelope')buyEnvelope();
- else if(id.startsWith('buySuit'))buySuit(SUITS[+id.slice(7)][0]);
+ else if(id.startsWith('buySuit'))acquireSuitForCard(SUITS[+id.slice(7)][0],BRIDES[S.fuseB]);
  else if(id.startsWith('buy'))buyStars(+id.slice(3));
  else if(id==='duelAttack')duelAttack();
  else if(id==='duelChange'){S.duelCard=(S.duelCard+1)%BRIDES.length;S.albumCard=S.duelCard;newDuel()}
@@ -1692,6 +1733,9 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='u
  else if(id==='tutorial'||id==='help'){helpOpen=true;sfx('magic')}
  else if(id==='helpClose')endTutorial();
  else if(id==='goAlbum'){scene='album';sfx('tap')}
+ else if(id==='goShop'){scene='more';morePanel='shop';sfx('tap')}
+ else if(id==='goEnvelopes'){scene='more';morePanel='envelopes';sfx('tap')}
+ else if(id==='goCards'){invOpen=true;catPage=0;sfx('magic')}
  else if(id==='weddingBoost'){if(weddingReady())activateWedding();else speedWedding()}
  else if(id==='inventory'){invOpen=true;catPage=0;sfx('magic')}
  else if(id.startsWith('cat-')){catSel=id.slice(4);catPage=0;catDetail=null;sfx('tap')}
@@ -1755,7 +1799,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],acquireSuitForCard,cardSuit,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
