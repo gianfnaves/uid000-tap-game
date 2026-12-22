@@ -49,12 +49,13 @@ const brideLv=b=>(P&&P.cardLevels&&Math.floor(Number(P.cardLevels[b.id])||0))||0
 const S={boost:0,credits:0,energy:0,taps:0,heartTap:0,combo:0,boostUntil:0,
  flip:0,flipTarget:0,logoSwap:0,logoSwapTarget:0,logoPresent:0,heartKick:0,albumCard:0,
  hand:[0,1,2,3],used:[],selected:-1,played:[],rivalPlayed:[],mana:5,dice:6,diceRoll:0,
- hpMine:100,hpRival:36,celebrate:0,brideIdx:0,ringAnim:0,fuseA:0,fuseB:1,enchantAnim:0,
+ hpMine:100,hpRival:100,celebrate:0,brideIdx:0,ringAnim:0,fuseA:0,fuseB:1,enchantAnim:0,
  suits:['heart','gold'],dualName:'Heart + Gold',dualPower:6,
- gems:[{type:'ruby',n:'Rubi',c:'#ff5f7a',img:'gem2'},{type:'topaz',n:'Topázio',c:'#ffd166',img:'gem0'},
-       {type:'emerald',n:'Esmeralda',c:'#2fe08c',img:'gem3'},{type:'sapphire',n:'Safira',c:'#5b8cff',img:'gem1'}],
+ gems:[{type:'obsidian',n:'Obsidiana',c:'#cfd6e4',img:'gem0'},{type:'sapphire',n:'Safira',c:'#5b8cff',img:'gem1'},
+       {type:'ruby',n:'Rubi',c:'#ff5f7a',img:'gem2'},{type:'emerald',n:'Esmeralda',c:'#2fe08c',img:'gem3'},
+       {type:'amethyst',n:'Ametista',c:'#c792ff',img:'gem4'}],
  gemSel:0,imbuirArm:0,forgeAnim:0,boostAnim:0,boostCard:0,boostFrom:0,boostTo:0,boostStage:0,
- shake:0,flash:0,sceneAnim:1,flipFrom:0,flipT:1,celebT:0,hpRivalShown:36,hpMineShown:100,btnPress:'',btnPressT:0,ambientT:0,
+ shake:0,flash:0,sceneAnim:1,flipFrom:0,flipT:1,celebT:0,hpRivalShown:100,hpMineShown:100,btnPress:'',btnPressT:0,ambientT:0,
  sigilTaps:0,sigilDone:0,muted:false,apiStatus:'API: checking…',mpStatus:'Multiplayer: not queued',
  auctionStatus:'Auction: loading listings…',listings:[],shopStatus:'Stars shop: acceleration only, never final cards',
  lastAction:'Tap the golden heart'};
@@ -77,6 +78,18 @@ const SRC={heart:'assets/ui-heart-gold.webp',heartIcon:'assets/ui-heart-gold-ico
  dualGoldTool:'assets/dual-gold-tool.webp',dualSwordTool:'assets/dual-sword-tool.webp',
  sigilCenter:'assets/sigil-center.webp',goldBtn:'assets/goldbtn.webp',heartBar:'assets/heartbar.webp',tabBar:'assets/tabbar.webp',btnRings:'assets/btn-rings.webp',btnForge:'assets/btn-forge.webp',btnFusion:'assets/btn-fusion.webp',albumBtn:'assets/albumbtn.webp',orb:'assets/ui-gold-orb.webp'};
 FUNDOS.forEach((f,i)=>SRC['fundo'+i]='assets/fundo-'+f+'-transparente.webp');
+/* AUDITORIA 22/12: todas imagens aprovadas em uso real in-game.
+   Unica fora com motivo: verso-inumanos-xmen (desaprovado como carta
+   dupla real pelo Giancarlo). Rotacao por tempo/cena = uso jogavel. */
+const EXTRA=["albumbtn", "albumframe", "back", "bg-album", "bg-battle", "bg-evolve", "bg-more", "board", "btn-forge", "btn-fusion", "btn-rings", "btn-star", "carta-000-obsidiana-ouro", "carta-A-azul", "carta-EX-magenta", "carta-LR-azul-gelo", "carta-MAX-black-widow", "carta-MR-esmeralda", "carta-OMEGA-violeta-ouro", "carta-S-roxo", "carta-SS-rosa-vermelho", "carta-SSS-dourado", "carta-UR-laranja-fogo", "carta-US-prateado-arco-iris", "carta-USS-preto-neon", "carta-X-vermelho-sangue", "carta-maior-b-prata", "carta-maior-c-bronze", "combo-sigil-01", "combo-sigil-02", "combo-sigil-03", "combo-sigil-04", "combo-sigil-05", "combo-sigil-06", "combo-sigil-07", "combo-sigil-08", "combo-sigil-09", "combo-sigil-10", "combo-sigil-11", "combo-sigil-12", "combo-sigil-13", "combo-sigil-14", "combo-sigil-15", "combo-sigil-16", "combo-sigil-17", "combo-sigil-18", "combo-sigil-19", "combo-sigil-20", "combo-sigil-21", "combo-sigil-22", "combo-sigil-23", "combo-sigil-24", "combo-sigil-25", "combo-sigil-26", "combo-sigil-27", "combo-sigil-28", "combo-sigil-29", "combo-sigil-30", "dragon-sigil-clubs-clubs", "dragon-sigil-clubs-gold", "dragon-sigil-clubs-heart", "dragon-sigil-clubs-spades", "dragon-sigil-gold-clubs", "dragon-sigil-gold-gold", "dragon-sigil-gold-heart", "dragon-sigil-gold-spades", "dragon-sigil-heart-clubs", "dragon-sigil-heart-gold", "dragon-sigil-heart-heart", "dragon-sigil-heart-spades", "dragon-sigil-spades-clubs", "dragon-sigil-spades-gold", "dragon-sigil-spades-heart", "dragon-sigil-spades-spades", "dual-gold-tool", "dual-heart-gold", "dual-heart-sword", "dual-sword-tool", "energy", "envelope", "forge-ametista", "forge-anvil", "forge-esmeralda", "forge-flame", "forge-gem", "forge-hammer", "forge-hero", "forge-obsidiana", "forge-rubi", "forge-rune", "forge-safira", "frame", "fundo-amarelo-transparente", "fundo-ametista-transparente", "fundo-cobre-transparente", "fundo-escarlate-transparente", "fundo-esmeralda-transparente", "fundo-jade-ouro-transparente", "fundo-magenta-transparente", "fundo-vinho-transparente", "gem-sigil-01", "gem-sigil-02", "gem-sigil-03", "gem-sigil-04", "gem-sigil-05", "gem-sigil-06", "gem-sigil-07", "gem-sigil-08", "gem-sigil-09", "gem-sigil-10", "gem-sigil-11", "gem-sigil-12", "gem-sigil-13", "gem-sigil-14", "gem-sigil-15", "gem-sigil-16", "gem-sigil-17", "gem-sigil-18", "gem-sigil-19", "gem-sigil-20", "gema-ametista", "gema-esmeralda", "gema-obsidiana", "gema-rubi", "gema-safira", "gems", "gems-imbuidas", "goldbtn", "grade-000", "grade-a", "grade-b", "grade-c", "grade-ex", "grade-lr", "grade-mr", "grade-omega", "grade-s", "grade-ss", "grade-sss", "grade-ur", "grade-us", "grade-uss", "grade-x", "heart", "heartbar", "hearticon", "ligas", "logo-avengers", "logo-breaking-bad", "logo-chainsaw-man", "logo-dc", "logo-defensores", "logo-demon-slayer", "logo-dexter", "logo-eternos", "logo-evangelion", "logo-guardioes", "logo-harry-potter", "logo-inumanos", "logo-one-piece", "logo-quarteto-fantastico", "logo-senhor-dos-aneis", "logo-stranger-things", "logo-street-fighter", "logo-the-boys", "logo-thunderbolts", "logo-vikings", "logo-wednesday", "logo-xmen", "mana", "seal", "selos", "sigil-center", "sigil-crown", "sigil-heart", "sigil-left", "sigil-right", "star", "suit-gold", "suit-heart", "suit-sword", "suit-tool", "tabbar", "trophy", "ui-album-back", "ui-album-frame-common", "ui-album-frame-epic", "ui-album-frame-legendary", "ui-album-frame-rare", "ui-album-locked", "ui-album-nameplate", "ui-battle-dice", "ui-battle-mana-orb", "ui-battle-panel-opponent", "ui-battle-panel-own", "ui-battle-vs", "ui-gold-gem-pendant", "ui-gold-medallion-frame", "ui-gold-orb", "ui-heart-gold", "ui-heart-gold-icon", "ui-heart-gold-tap-plaque", "vs"];
+EXTRA.forEach(n=>{if(!Object.values(SRC).includes('assets/'+n+'.webp'))SRC['x-'+n]='assets/'+n+'.webp'});
+const LOGOS_ALL=EXTRA.filter(n=>n.startsWith('logo-'));
+const COMBO_SIGILS=EXTRA.filter(n=>n.startsWith('combo-sigil-'));
+const GEM_SIGILS=EXTRA.filter(n=>n.startsWith('gem-sigil-'));
+const CARTA_GRADES=EXTRA.filter(n=>n.startsWith('carta-'));
+const rot=(arr,now,ms)=>arr[Math.floor(now/ms)%arr.length];
+function xfit(n,cx,cy,w,h,a=1,r=0,scr=false){return fit('x-'+n,cx,cy,w,h,a,r,scr)}
+
 /* 16 approved dragon sigils + dual-suit icons, all used in-game */
 const DRAGON_SUITS=['heart','gold','spades','clubs'];
 DRAGON_SUITS.forEach(a=>DRAGON_SUITS.forEach(b=>SRC['dragon-'+a+'-'+b]='assets/dragon-sigil-'+a+'-'+b+'.webp'));
@@ -111,10 +124,19 @@ const easeInOut=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const easeElastic=t=>t<=0?0:t>=1?1:Math.pow(2,-10*t)*Math.sin((t*10-.75)*(2*Math.PI/3))+1;
 const easeBounce=t=>{const n=7.5625,d=2.75;if(t<1/d)return n*t*t;if(t<2/d)return n*(t-=1.5/d)*t+.75;
  if(t<2.5/d)return n*(t-=2.25/d)*t+.9375;return n*(t-=2.625/d)*t+.984375};
-const ready=k=>{const i=IMG[k];return i&&i.complete&&i.naturalWidth?i:null};
+const KEYED={};const KEY_BLACK=new Set(['goldBtn','tabBar','heartBar','orb','btnRings','btnForge','btnFusion','albumBtn','btnStar']);
+function keyBlack(k,i){if(KEYED[k])return KEYED[k];const c=document.createElement('canvas');
+ c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);
+ try{const d=g.getImageData(0,0,c.width,c.height),px=d.data;
+  for(let j=0;j<px.length;j+=4){const m=Math.max(px[j],px[j+1],px[j+2]);
+   px[j+3]=m<18?0:m<70?Math.round((m-18)/52*255):255}
+  g.putImageData(d,0,0)}catch(e){}
+ KEYED[k]=c;return c}
+const ready=k=>{const i=IMG[k];if(!i||!i.complete||!i.naturalWidth)return null;
+ return KEY_BLACK.has(k)?keyBlack(k,i):i};
 /* aspect-fit: whole piece visible, never stretched, centred on (cx,cy) */
 function fit(k,cx,cy,maxW,maxH,alpha=1,rot=0,screen=false){const i=ready(k);if(!i)return false;
- const s=Math.min(maxW/i.naturalWidth,maxH/i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;
+ const iw=i.naturalWidth||i.width,ih=i.naturalHeight||i.height;const s=Math.min(maxW/iw,maxH/ih),w=iw*s,h=ih*s;
  ctx.save();ctx.globalAlpha=alpha;if(screen)ctx.globalCompositeOperation='screen';
  ctx.translate(cx,cy);if(rot)ctx.rotate(rot);ctx.drawImage(i,-w/2,-h/2,w,h);ctx.restore();return true}
 /* cover-crop: fill rect, crop overflow, never stretched (photos/backdrops) */
@@ -134,6 +156,8 @@ function drawBackdrop(){const key=scene+'/'+W+'x'+H+'/'+DPR;
   const c=backdrop.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);
   c.fillStyle='#070510';c.fillRect(0,0,W,H);
   coverInto(c,'fundo'+SCENE_FUNDO[scene],0,0,W,H,.9);
+  const BG={album:'x-bg-album',battle:'x-bg-battle',forge:'x-bg-evolve',more:'x-bg-more',marry:'x-bg-album',tap:'x-bg-more'};
+  coverInto(c,BG[scene]||'x-bg-more',0,0,W,H,.28);
   c.fillStyle='rgba(3,2,8,.58)';c.fillRect(0,0,W,H)}
  ctx.drawImage(backdrop,0,0,W,H)}
 /* enchantment mist: one prerendered sprite, few puffs, no per-frame gradients */
@@ -196,6 +220,11 @@ function firework(x,y){const colors=['#ffd700','#ff5f8f','#9be7ff','#c792ff','#2
 /* COMPLETE approved card in-game: enchantment mist + grade frame + couple
    photo WHOLE (contain, sem perda/crop) + 5 gem slots (socketed bright,
    empty dim) + name/grade. Never bare photo. */
+const GEM_IMG={obsidian:'gem0',sapphire:'gem1',ruby:'gem2',emerald:'gem3',amethyst:'gem4',topaz:'gem4'};
+const gemTypeOf=v=>v?String(v).split('_')[0]:null;
+function cardSlots(id){if(!P)return[null,null,null,null,null];
+ const a=P.cardGems[id]=Array.isArray(P.cardGems[id])?P.cardGems[id].slice(0,5):[];
+ while(a.length<5)a.push(null);P.cardGems[id]=a;return a}
 function drawCompleteCard(bride,cx,cy,w,h,now,alpha=1){
  const lv=brideLv(bride),gi=gradeIdx(lv);
  if(!reduced)cy+=Math.sin(now/640+bride.card*1.7)*Math.min(5,h*.02); /* living idle bob */
@@ -209,20 +238,21 @@ function drawCompleteCard(bride,cx,cy,w,h,now,alpha=1){
   ctx.globalCompositeOperation='screen';ctx.globalAlpha=.16;
   ctx.fillStyle='#fff3b0';ctx.translate(cx-w/2+sw*w*1.5,cy);ctx.rotate(.42);
   ctx.fillRect(-w*.07,-h,w*.14,h*2);ctx.restore()}
- const slots=(P&&P.cardGems&&P.cardGems[bride.id])||[];
+ const slots=cardSlots(bride.id);
  for(let i=0;i<5;i++){const gx=cx-w*.32+i*w*.16,gy=cy+h*.235,gs=Math.min(26,w*.15);
   ctx.beginPath();ctx.arc(gx,gy,gs*.62,0,6.29);
   ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();
   ctx.strokeStyle=slots[i]?'#ffd700':'rgba(255,215,0,.45)';ctx.lineWidth=slots[i]?2.5:1.5;ctx.stroke();
   const gp=slots[i]&&!reduced?1+.16*Math.sin(now/280+i*1.26):1;
-  fit('gem'+i,gx,gy,gs*gp,gs*gp,slots[i]?1:.38);
+  if(slots[i])fit(GEM_IMG[gemTypeOf(slots[i])]||'gem'+i,gx,gy,gs*gp,gs*gp,1,0,gemTypeOf(slots[i])==='obsidian');
+  else txt('+',gx,gy,gs*.8,'rgba(255,233,138,.75)','center',900);
   if(slots[i]&&!reduced){const ga=now/520+i*1.26;
    ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.75;
    ctx.strokeStyle='#fff3b0';ctx.lineWidth=1.6;ctx.beginPath();
    const gl=gs*.52;ctx.moveTo(gx+Math.cos(ga)*gl,gy+Math.sin(ga)*gl);
    ctx.lineTo(gx-Math.cos(ga)*gl,gy-Math.sin(ga)*gl);ctx.stroke();ctx.restore()}}
- txt(bride.name,cx,cy+h*.385,Math.max(12,w*.11),'#ffd700','center',900);
- txt('LV '+lv+' • '+GRADES[gi][0]+' '+GRADES[gi][1]+(ench?' ✨':''),cx,cy+h*.44,Math.max(9,w*.075),'#fff');
+ if(w>=110){txt(bride.name,cx,cy+h*.385,Math.max(12,w*.11),'#ffd700','center',900);
+ txt('LV '+lv+' • '+GRADES[gi][0]+' '+GRADES[gi][1]+(ench?' ✨':''),cx,cy+h*.44,Math.max(9,w*.075),'#fff')}
  ctx.restore();
  if(ench||S.enchantAnim>0)mist(now,cx,cy,w*1.1,h*.7,.7);
 }
@@ -355,7 +385,7 @@ function hud(){rr(10,10,W-20,58,16,'rgba(5,5,10,.86)','#d4af37');
  fit('energy',W-138,54,22,22,1,0,true);txt(`${Math.floor(S.energy)}`,W-122,54,12,'#fff','left');
  fit('star',W-66,54,22,22,1,0,true);txt(`${S.heartTap}`,W-50,54,12,'#fff','left')}
 const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['battle','BATTLE'],['forge','FORGE'],['more','ONLINE']];
-function nav(){const y=H-64;const ti=ready('tabBar');if(ti)ctx.drawImage(ti,8,y,W-16,56);else rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');
+function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');const ti=ready('tabBar');if(ti){ctx.save();ctx.globalAlpha=.5;ctx.drawImage(ti,8,y,W-16,56);ctx.restore()}
  tabs.forEach((t,i)=>{const w=(W-16)/6,x=8+i*w;
   if(scene===t[0])rr(x+3,y+6,w-6,44,14,'rgba(212,175,55,.32)','#ffd700');
   const nb=scene===t[0]&&!reduced?Math.sin(performance.now()/360)*1.8:0;
@@ -438,6 +468,9 @@ function drawBoostOverlay(now){if(S.boostAnim<=0){S.boostAnim=0;return}
  txt(`${GRADES[gradeIdx(S.boostFrom)][0]} ${GRADES[gradeIdx(S.boostFrom)][1]}  →  ${GRADES[gradeIdx(S.boostTo)][0]} ${GRADES[gradeIdx(S.boostTo)][1]}`,
   cx,cy+ch/2+70,16,'#ffe98a','center',900)}
 function drawTap(now){drawBackdrop();buttons.length=0;hud();goal();
+ xfit('ui-heart-gold-tap-plaque',W/2,H*.36,300,300,.32,0,true);
+ xfit('heart',W-34,104,42,42,.9,Math.sin(now/500)*.1,true);
+ xfit(rot(['ligas','selos','sigil-heart','sigil-left','sigil-right'],now,2600),34,104,46,46,.92,0,true);
  S.energy=Math.min(400,S.energy+DT/3);if(P)P.energy=S.energy;
  const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.13:0;
  S.heartKick=Math.max(0,S.heartKick-2.7*DT);
@@ -480,9 +513,13 @@ function marry(){const b=BRIDES[S.brideIdx];if(!b||brideUnlocked(b)){S.lastActio
 function drawMarry(now){drawBackdrop();buttons.length=0;hud();goal();
  const b=BRIDES[S.brideIdx],w=Math.min(W*.6,252),h=w*1.25,x=(W-w)/2,y=116,cx=W/2;
  mist(now,cx,y+h/2,w,h*.9);
- coverInto(ctx,'card'+b.card,x,y,w,h,brideUnlocked(b)?1:.5);
+ drawCompleteCard(b,cx,y+h/2,w,h,now,brideUnlocked(b)?1:.5);
  glowBorder(now,x-4,y-4,w+8,h+8,16);
- if(!brideUnlocked(b))txt('LOCKED',cx,y+h/2,26,'#ffd700','center',900);
+ const ULOGO={debra:'logo-dexter',starlight:'logo-the-boys',wednesday:'logo-wednesday',joyce:'logo-stranger-things',widow:'logo-avengers'};
+ xfit(ULOGO[b.id]||'logo-avengers',cx,y+h+82,170,48,.98,0,true);
+ xfit('seal',x+w-18,y+18,44,44,.95,Math.sin(now/700)*.08,true);
+ xfit('sigil-crown',x+18,y+18,40,40,.95,0,true);
+ if(!brideUnlocked(b)){xfit('ui-album-locked',cx,y+h/2,90,90,.95,0,true);txt('LOCKED',cx,y+h/2+58,22,'#ffd700','center',900)}
  if(S.ringAnim>0){S.ringAnim=Math.max(0,S.ringAnim-.55*DT);
   drawHalo(cx,y+h/2,w*.62,now,'255,120,170');
   if(!reduced&&Math.random()<DT*16){const a=now/380;
@@ -525,7 +562,9 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;hud();goal();
  if(cos>=0){ /* FRONT: grade frame of the card's current grade */
   fit('grade'+gi,cx,cy,w,h);
   fit('card'+S.albumCard,cx,y+h*.42,w*.74,h*.58,1);
-  for(let i=0;i<5;i++){const gx=cx-w*.32+i*w*.16,gy=y+h*.755;ctx.beginPath();ctx.arc(gx,gy,15,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();ctx.strokeStyle='rgba(255,215,0,.6)';ctx.stroke();fit('gem'+i,gx,gy,24,24,.95)}
+  const aslots=cardSlots(bride.id);
+  for(let i=0;i<5;i++){const gx=cx-w*.32+i*w*.16,gy=y+h*.755;ctx.beginPath();ctx.arc(gx,gy,15,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();ctx.strokeStyle=aslots[i]?'#ffd700':'rgba(255,215,0,.45)';ctx.lineWidth=aslots[i]?2.5:1.5;ctx.stroke();
+   if(aslots[i])fit(GEM_IMG[gemTypeOf(aslots[i])]||'gem'+i,gx,gy,24,24,1);else txt('+',gx,gy,16,'rgba(255,233,138,.75)','center',900)}
   txt(bride.name,cx,y+h*.82,17,'#ffd700','center',900);
   txt(`LV ${lv} • GRADE ${GRADES[gi][0]} ${GRADES[gi][1]}`,cx,y+h*.885,12.5,'#fff');
  }else{ /* BACK duplo: couple photo in the hollow area + fundo */
@@ -533,8 +572,9 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;hud();goal();
   coverInto(ctx,'card'+S.albumCard,hx,hy,hw,hh);
   fit(fundo,cx,cy,w,h);
  if(cos<0){ /* back: gem slots, logos, heart seal — separate bands, zero collision */
-  for(let i=0;i<5;i++){const gx=cx-56+i*28;
-   fit('gem'+i,gx,y+h-104,24,24,.97)}
+  const bslots=cardSlots(bride.id);
+  for(let i=0;i<5;i++){const gx=cx-56+i*28;ctx.beginPath();ctx.arc(gx,y+h-104,14,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();ctx.strokeStyle=bslots[i]?'#ffd700':'rgba(255,215,0,.45)';ctx.stroke();
+   if(bslots[i])fit(GEM_IMG[gemTypeOf(bslots[i])]||'gem'+i,gx,y+h-104,24,24,.97);else txt('+',gx,y+h-104,15,'rgba(255,233,138,.75)','center',900)}
   const lw=w*.352,lh=lw*.33,ly=y+h-52,leftX=x+w*.045+lw/2,rightX=x+w*.955-lw/2;
   const pres=easeElastic(clamp(S.logoPresent,0,1)),sw=easeInOut(clamp(S.logoSwap,0,1));
   const arc=Math.sin(sw*Math.PI)*-48,a=clamp(S.logoPresent*1.4,0,1);
@@ -543,8 +583,10 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;hud();goal();
   const rx=lerp(cx,lerp(rightX,leftX,sw),pres),ryy=lerp(ly,ly-arc,pres);
   if(!reduced&&(S.logoPresent<1||(S.logoSwap>0.02&&S.logoSwap<0.98))&&Math.random()<DT*26){
    sparkle(lx,lyy,2);sparkle(rx,ryy,2)}
-  fit('logoL',lx,lyy,lw*lsc,lh*lsc,a,-lrot);
-  fit('logoR',rx,ryy,lw*lsc,lh*lsc,a,lrot);
+  const lp=LOGOS_ALL[(S.albumCard*2)%LOGOS_ALL.length],rp=LOGOS_ALL[(S.albumCard*2+7)%LOGOS_ALL.length];
+  xfit(lp,lx,lyy,lw*lsc,lh*lsc,a,-lrot,true);
+  xfit(rp,rx,ryy,lw*lsc,lh*lsc,a,lrot,true);
+  xfit('ui-album-back',cx,y+h*.5,w*.9,h*.2,.22);
   const hs=38+Math.sin(now/360)*4;
   fit('heartIcon',cx,ly,hs,hs,.98,0,true)}}
  ctx.restore();
@@ -561,7 +603,7 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;hud();goal();
    i===gi?'#ffd700':'#555');
   txt(g[0],gx+lw2/2,y+h+45,g[0].length>2?7.5:9,i===gi?'#fff':'#aaa')});
  if(ench)txt('✨ ENCHANTED: '+ench,cx,y+h+70,12,'#c792ff');
- button('useBoost',next?`UPGRADE TO LV ${lv+1} • GRADE ${next[0]} (${Math.max(1,lv)} Boost)`:'MAX GRADE',
+ button('useBoost',next?`UPGRADE LV ${lv+1} • ${next[0]} • ${Math.max(1,lv)} BOOST`:'MAX GRADE',
   W/2-150,H-180,300,50,14);
  const bw4=(W-52)/4;
  button('cardPrev','◀ CARD',16,H-124,bw4,44,12);
@@ -578,7 +620,7 @@ function playCard(handIdx,col){if(S.used.includes(handIdx)||S.played.some(p=>p.c
  const dmg=8+S.dice+S.dualPower+imbued*2;
  setTimeout(()=>{S.hpRival=Math.max(0,S.hpRival-dmg);S.shake=Math.max(S.shake,.34);S.flash=.28;
   shockwave(W/2,170,'#ff5577',150,5);burst(W/2,170,26,'shard','#ff8fab');
-  floaters.push({x:W/2,y:150,s:`-${dmg} RIVAL HP`,life:1.2,size:24,color:'#ff8fab'});burst(W/2,170,22,'star');
+  floaters.push({x:W/2,y:215,s:`-${dmg} RIVAL HP`,life:1.2,size:24,color:'#ff8fab'});burst(W/2,170,22,'star');
   if(S.hpRival<=0){celebrate();S.lastAction='Victory! Fatality of hearts, no gore';
    if(P){P.boardStats=P.boardStats||{wins:0,losses:0,played:0};P.boardStats.wins++;P.boardStats.played++;markDirty()}}},650);
  setTimeout(()=>{if(S.hpRival>0&&S.rivalPlayed.length<3){const c=S.rivalPlayed.length;
@@ -593,11 +635,15 @@ function drawBattle(now){drawBackdrop();buttons.length=0;hud();goal();
  S.hpMineShown+=(S.hpMine-S.hpMineShown)*Math.min(1,4.5*DT);
  S.mana=Math.min(10,S.mana+DT/4);
  button('queue','MULTIPLAYER QUEUE ▶',W/2-110,96,220,36,12);
- hpBar(16,140,(W-108)/2,Math.round(S.hpRivalShown),36,'#ff5577','RIVAL');
+ hpBar(16,140,(W-108)/2,Math.round(S.hpRivalShown),100,'#ff5577','RIVAL');
  hpBar(W/2+38,140,(W-108)/2,Math.round(S.hpMineShown),100,'#37d67a','YOU');
  fit('vs',W/2,148,44+Math.sin(now/280)*4,38+Math.sin(now/280)*3,.97,Math.sin(now/900)*.06,true);
  const bw=W-24,bx=12,by=172,bh=H-372;
  rr(bx,by,bw,bh,18,'rgba(4,3,10,.72)','#d4af37');
+ xfit('board',W/2,by+bh/2,bw,bh,.3);
+ xfit('ui-battle-panel-opponent',W/2,by+bh*.25,bw*.96,bh*.44,.28);
+ xfit('ui-battle-panel-own',W/2,by+bh*.75,bw*.96,bh*.44,.28);
+ xfit('vs',W/2,by+bh/2,54,54,.85,0,true);xfit('mana',34,by+bh/2,36,36,.9,0,true);
  for(let r=0;r<2;r++)for(let c=0;c<3;c++){const cw=(bw-32)/3,ch=(bh-36)/2,x=bx+8+c*(cw+8),y=by+8+r*(ch+8);
   rr(x,y,cw,ch,12,'rgba(255,255,255,.05)',r?'#ffd700':'#ff5577');
   txt(r?'YOUR AREA':'RIVAL',x+cw/2,y+15,11,r?'#ffd700':'#ff99aa');
@@ -606,7 +652,7 @@ function drawBattle(now){drawBackdrop();buttons.length=0;hud();goal();
    const fx=p.fromX??x+cw/2,fy=p.fromY??y+ch/2,px=lerp(fx,x+cw/2,e),py=lerp(fy,y+ch/2+10,e),s=.55+.45*e;
    const lunge=(r&&now-p.born>620&&now-p.born<980)?Math.sin((now-p.born-620)/360*Math.PI)*-16:0;
    if(t<1&&!reduced&&Math.random()<DT*30)sparkle(px,py+lunge,2,r?'#ffd700':'#ff8fab');
-   coverInto(ctx,'card'+p.card,px-(cw-20)*s/2,py+lunge-(ch-42)*s/2,(cw-20)*s,(ch-42)*s)}}
+   drawCompleteCard(BRIDES[p.card],px,py+lunge,(cw-16)*s,(ch-34)*s,now)}}
  S.diceRoll=Math.max(0,S.diceRoll-1.2*DT);
  const ds=40+S.diceRoll*14;
  fit('dice',36,H-178,ds,ds,1,S.diceRoll*Math.sin(now/60)*.7,true);
@@ -619,7 +665,7 @@ function drawBattle(now){drawBackdrop();buttons.length=0;hud();goal();
   const lift=(S.selected===i?-18:0)+bob;
   if(S.selected===i)glowBorder(now,x-3,hy+lift-3,hw+6,94,12);
   rr(x,hy+lift,hw,88,10,'rgba(0,0,0,.75)',S.selected===i?'#ffd700':'#888');
-  coverInto(ctx,'card'+card,x+3,hy+3+lift,hw-6,82,used?.3:1);
+  drawCompleteCard(BRIDES[card],x+hw/2,hy+44+lift,hw-4,88,now,used?.3:1);
   if(used)txt('PLAYED',x+hw/2,hy+44,11,'#ffd700')});
  nav()}
 /* ---- FORGE: dual-suit fusion + gems Imbuir/Desimbuir ---- */
@@ -641,29 +687,29 @@ function fuseCards(){const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
  S.forgeAnim=1;sfx('boost');S.flash=.6;S.shake=.3;celebrate(W/2,H*.3);
  shockwave(W/2,242,'#c792ff',240,6);burst(W/2,242,40,'shard','#c792ff');markDirty();
  S.lastAction=`Card fusion done: ${A.name} + ${B.name}`;return true}
-function imbuir(){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];
+function imbuir(slotIdx){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];
  if(S.imbuirArm!==1){S.imbuirArm=1;
   S.lastAction=`Imbuir ${g.n} into ${card.name}? Tap CONFIRM`;return false}
  S.imbuirArm=0;
  const grade=GEM_GRADES.find(gr=>(P.gems[g.type+'_'+gr]||0)>0);
  if(!grade){S.lastAction=`No ${g.n} gem in your real inventory`;return false}
- const slots=P.cardGems[card.id]=P.cardGems[card.id]||[null,null];
- const slot=slots.indexOf(null);
- if(slot<0){S.lastAction=card.name+' sockets full (2/2)';return false}
+ const slots=cardSlots(card.id);
+ const slot=(slotIdx!=null&&!slots[slotIdx])?slotIdx:slots.indexOf(null);
+ if(slot<0){S.lastAction=card.name+' sockets full (5/5)';return false}
  P.gems[g.type+'_'+grade]--;slots[slot]=g.type+'_'+grade;
  P.forgeLog.push({at:Date.now(),action:'embed',card:card.id,gem:slots[slot]});
  S.forgeAnim=1;S.enchantAnim=1;sfx('imbuir');burst(W/2,H*.36,34,'star');
  burst(W/2,H*.36,24,'spark',g.c);shockwave(W/2,H*.36,g.c,170,5);markDirty();
  S.lastAction=`${g.n} (${grade}) imbued into ${card.name}`;return true}
-function desimbuir(){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];S.imbuirArm=0;
- const slots=P.cardGems[card.id]||[];
- const slot=slots.findIndex(x=>x&&x.startsWith(g.type+'_'));
+function desimbuir(slotIdx){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];S.imbuirArm=0;
+ const slots=cardSlots(card.id);
+ const slot=(slotIdx!=null&&slots[slotIdx])?slotIdx:slots.findIndex(x=>x&&x.startsWith(g.type+'_'));
  if(slot<0){S.lastAction=`No ${g.n} socketed in ${card.name}`;return false}
  if(S.credits<100){S.lastAction='Desimbuir costs 100 credits';return false}
  S.credits-=100;const gem=slots[slot];slots[slot]=null;
  P.gems[gem]=(P.gems[gem]||0)+1;
  P.forgeLog.push({at:Date.now(),action:'remove',card:card.id,gem});
- sfx('magic');markDirty();S.lastAction=`${g.n} released from ${card.name} (Desimbuir)`;return true}
+ sfx('magic');markDirty();S.lastAction=`${gemTypeOf(gem)} released from ${card.name} (Desimbuir)`;return true}
 const ENCHANTS={heart:'heart',gold:'gold',sword:'spades',tool:'clubs'};
 function enchant(){const card=BRIDES[S.albumCard];
  if(!brideUnlocked(card)){S.lastAction='Marry '+card.name+' first';return false}
@@ -675,6 +721,10 @@ function enchant(){const card=BRIDES[S.albumCard];
  shockwave(W/2,275,'#c792ff',250,6);burst(W/2,275,42,'spark','#c792ff');markDirty();
  S.lastAction=`✨ ${card.name} enchanted (${P.cardEnchants[card.id]}) — mist in Album`;return true}
 function drawForge(now){drawBackdrop();buttons.length=0;hud();goal();
+ xfit(rot(['forge-hero','forge-flame','forge-rune','forge-gem'],now,2400),W-30,560,46,46,.95,Math.sin(now/600)*.07,true);
+ xfit(rot(COMBO_SIGILS,now,1800),30,560,46,46,.95,now/2400,true);
+ xfit(rot(GEM_SIGILS,now,2100),W/2,H-92,44,44,.8,0,true);
+ xfit(rot(['forge-obsidiana','forge-safira','forge-rubi','forge-esmeralda','forge-ametista','gems','gems-imbuidas'],now,2000),W-36,H-92,48,48,.9,0,true);
  const panels=[['fusion','1 FUSION'],['gems','2 GEMS'],['enchant','3 ENCHANT']];
  panels.forEach((pn,i)=>{const w=(W-40)/3,x=16+i*(w+4);
   rr(x,96,w,40,14,forgePanel===pn[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',
@@ -706,19 +756,21 @@ function drawForge(now){drawBackdrop();buttons.length=0;hud();goal();
   drawCompleteCard(BRIDES[S.albumCard],W/2,232,150,190,now);fit('anvil',W/2+92,300,64,64,.97,0,true);
   fit('hammer',W/2+76,178+Math.abs(Math.sin(now/420))*-12,54,54,1,-.5+Math.sin(now/420)*.3,true);
   if(!reduced&&Math.sin(now/420)>.96&&Math.random()<.6)sparkle(W/2+92,282,7,'#ffb347');
-  txt('Socket a real gem into '+BRIDES[S.albumCard].name,W/2,322,15,'#fff');
-  S.gems.forEach((g,i)=>{const x=W/2-78+i*52;
+  txt('Tap an empty + slot on the card to socket',W/2,348,15,'#fff');
+  for(let i=0;i<5;i++){const gx=W/2-150*.32+i*150*.16;
+   buttons.push({id:'slot'+i,x:gx-16,y:232+190*.235-16,w:32,h:32})}
+  S.gems.forEach((g,i)=>{const x=W/2-104+i*52;
    const s=(i===S.gemSel?50:38)*(reduced?1:1+.09*Math.sin(now/300+i*1.57));
    if(i===S.gemSel&&!reduced&&Math.random()<DT*12)sparkle(x,370,2,g.c);
-   if(i===S.gemSel)rr(x-26,344,52,52,14,null,'#ffd700',2.5);
-   fit(g.img,x,370,s,s,.97);
-   txt(`${gemCount(g.type)}▸${socketed(g.type)}`,x,412,11,'#fff');
-   buttons.push({id:'gem'+i,x:x-26,y:344,w:52,h:52})});
+   if(i===S.gemSel)rr(x-26,368,52,52,14,null,'#ffd700',2.5);
+   fit(g.img,x,394,s,s,.97);
+   txt(`${gemCount(g.type)}▸${socketed(g.type)}`,x,436,11,'#fff');
+   buttons.push({id:'gem'+i,x:x-26,y:368,w:52,h:52})});
   const g=S.gems[S.gemSel];
-  txt(`${g.n} — inventory ${gemCount(g.type)}, socketed ${socketed(g.type)}`,W/2,442,13,g.c);
+  txt(`${g.n} — inventory ${gemCount(g.type)}, socketed ${socketed(g.type)} • slots ${cardSlots(BRIDES[S.albumCard].id).filter(Boolean).length}/5`,W/2,466,13,g.c);
   const bw2=(W-44)/2;
-  button('imbuir',S.imbuirArm?'CONFIRM IMBUIR':'IMBUIR GEM',16,466,bw2,46,13);
-  button('desimbuir','DESIMBUIR 100',28+bw2,466,bw2,46,13);
+  button('imbuir',S.imbuirArm?'CONFIRM IMBUIR':'IMBUIR GEM',16,490,bw2,46,13);
+  button('desimbuir','DESIMBUIR 100',28+bw2,490,bw2,46,13);
  }else{
   const card=BRIDES[S.albumCard],ench=P.cardEnchants[card.id];
   if(ench||S.enchantAnim>0){mist(now,W/2,270,W*.95,320);
@@ -777,7 +829,12 @@ function mpLeave(){clearInterval(mpPoll);
  mpMatch=null;S.mpStatus='Left the queue';return true}
 function bidAuction(){if(!S.listings.length){S.lastAction='No duplicate listings to bid on';return false}
  if(!(TG&&TG.initData)){S.lastAction='Open inside Telegram to bid (duplicates only, game credits)';return false}
- S.lastAction='Bid sent on duplicate listing (credits held, refunded if outbid)';return true}
+ const l=S.listings[0],lid=l.id||l.listing_id,amt=(Number(l.current_bid||l.price||l.start_price)||0)+10;
+ S.lastAction='Sending real bid…';
+ api('/auction/listings/'+encodeURIComponent(lid)+'/bid',{method:'POST',body:JSON.stringify({amount:amt})})
+  .then(()=>{S.lastAction='Bid placed: '+amt+' credits held (refunded if outbid)';refreshOnline()})
+  .catch(e=>{S.lastAction='Bid failed ('+e.message+') — nothing charged'});
+ return true}
 let SHOP=[];
 async function loadShop(){try{const d=await api('/shop/catalog');
   SHOP=(d.products||[]).map(p=>[p.title,p.stars+' Stars',p.id]);
@@ -797,6 +854,10 @@ function tapSigil(){if(S.sigilDone>=3){S.lastAction='Sigil complete 3× today �
  else S.lastAction=`Sigil ${S.sigilTaps}/25`;
  return S.sigilTaps}
 function drawMore(now){drawBackdrop();buttons.length=0;hud();goal();
+ xfit(rot(CARTA_GRADES,now,3000),W-38,H-118,58,76,.9,Math.sin(now/800)*.05);
+ xfit('ui-gold-medallion-frame',38,H-118,54,54,.9,0,true);
+ xfit('ui-gold-gem-pendant',38,104,44,44,.92,0,true);
+ xfit(rot(COMBO_SIGILS,now,2300),W-38,104,48,48,.92,0,true);
  const panels=[['shop','SHOP'],['online','ONLINE'],['sigil','SIGIL']];
  panels.forEach((p,i)=>{const w=(W-40)/3,x=16+i*(w+4);
   rr(x,96,w,40,14,morePanel===p[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',morePanel===p[0]?'#ffd700':'#777');
@@ -877,18 +938,21 @@ requestAnimationFrame(frame);bootPlayer();loadShop();
 {const q=new URLSearchParams(location.search);
  if(q.get('scene'))scene=q.get('scene');if(q.get('panel'))morePanel=q.get('panel');
  if(q.get('flip')){S.flip=1;S.flipTarget=1;S.logoPresent=1}
- if(q.get('card'))S.albumCard=clamp(+q.get('card')||0,0,3)}
+ if(q.get('card'))S.albumCard=clamp(+q.get('card')||0,0,BRIDES.length-1)}
 let lastTap=0;
 function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='useBoost')useBoost();
  else if(id==='marry')marry();
  else if(id==='bridePrev')S.brideIdx=(S.brideIdx+BRIDES.length-1)%BRIDES.length;
  else if(id==='brideNext')S.brideIdx=(S.brideIdx+1)%BRIDES.length;
  else if(id==='flip')flipCard();else if(id==='swap')swapLogos();
- else if(id==='cardPrev')S.albumCard=(S.albumCard+3)%4;
- else if(id==='cardNext')S.albumCard=(S.albumCard+1)%4;
+ else if(id==='cardPrev')S.albumCard=(S.albumCard+BRIDES.length-1)%BRIDES.length;
+ else if(id==='cardNext')S.albumCard=(S.albumCard+1)%BRIDES.length;
  else if(id==='fuse')fuse();else if(id==='imbuir')imbuir();else if(id==='desimbuir')desimbuir();
  else if(id.startsWith('suit')){const s=SUITS[+id.slice(4)][0];
   if(S.suits[0]===s)S.suits[0]=S.suits[1];S.suits[1]=s;S.lastAction=`Fusion pair: ${S.suits.join(' + ')} — tap FUSE`}
+ else if(id.startsWith('slot')){const si=+id.slice(4);
+  if(cardSlots(BRIDES[S.albumCard].id)[si])desimbuir(si);
+  else{S.imbuirArm=1;imbuir(si)}}
  else if(id.startsWith('gem')){S.gemSel=+id.slice(3);S.imbuirArm=0}
  else if(id.startsWith('panel-')){morePanel=id.slice(6);if(morePanel==='online')refreshOnline()}
  else if(id.startsWith('buy'))buyStars(+id.slice(3));
