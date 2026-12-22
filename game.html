@@ -1,192 +1,349 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>UID-000 Tap to Married</title><link rel="icon" href="data:,">
 <style>html,body{margin:0;height:100%;background:#050505;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>
-<body><canvas id="game"></canvas><script>
+<body><canvas id="game"></canvas><script src="https://telegram.org/js/telegram-web-app.js"></script><script>
 'use strict';
-/* UID-000 — NEW animated canvas interface (Game Dev, not a landing page, not the old UI).
-   OLD MECHANICS adapted INTO this interface: TAP/Boost, Marry/unlock, Album flip,
-   Battle board/mana/dice, dual-suit fusion, Forge gems Imbuir/Desimbuir, Sigil,
-   Multiplayer queue, Auction (duplicates only), Stars shop, original WebAudio sound.
-   Approved pieces only, animated in-game. Server actions use the real API and are
-   gated on Telegram initData; nothing is faked when offline or outside Telegram. */
-const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+/* UID-000 — animated canvas game (Game Dev interface, not a landing page).
+   Correction pass 22/12: low-latency audio prewarmed on first touch, dt-based
+   animation (same speed at any refresh rate), prerendered scene backdrops from
+   the 8 approved transparent fundos, aspect-fit/cover-crop everywhere (no
+   stretched or super-inserted images), clean duplo card composition
+   (fundo + couple photo in the hollow area + logos 35.2% + heart seal in the
+   centre corridor + gem slots, zero collision). Old mechanics adapted INTO
+   this interface: TAP/Boost, Marry/unlock, Album flip, Battle board/mana/dice,
+   dual-suit fusion, Forge gems Imbuir/Desimbuir, Sigil, Multiplayer queue,
+   Auction (duplicates only), Stars shop, original WebAudio sound.
+   Server actions use the real API, gated on Telegram initData; nothing faked. */
+const cv=document.getElementById('game'),ctx=cv.getContext('2d',{alpha:false});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const API='https://gianfnaves-uid000-game-api.hf.space';
 const TG=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 const SELFTEST=new URLSearchParams(location.search).has('selftest');
-let W=0,H=0,DPR=1,scene='tap',morePanel='shop';
-const BRIDES=[{name:'Debra',lv:9,card:0,unlocked:true},{name:'Starlight',lv:6,card:1,unlocked:true},
- {name:'Vandinha',lv:4,card:2,unlocked:true},{name:'Joyce',lv:2,card:3,unlocked:true},
- {name:'Black Widow',lv:1,card:0,unlocked:false,cost:5000}];
-const S={boost:12,credits:11266.03,energy:400,taps:1216,heartTap:81,combo:0,boostUntil:0,
+let W=0,H=0,DPR=1,scene='tap',morePanel='online',forgePanel='fusion',DT=1/60,STEP=1;
+let tutorialStep=-1;
+try{if(!localStorage.getItem('uid000-tutorial-done'))tutorialStep=0}catch(e){tutorialStep=0}
+const GOALS={tap:'Tap the heart. Earn credits and Heart TAP.',
+ marry:'Choose a bride. Marry to unlock her card.',
+ album:'Your cards. Flip to see the duplo back.',
+ battle:'Pick a card, then tap YOUR AREA. Or queue multiplayer.',
+ forge:'One job at a time: fuse, socket gems, or enchant.',
+ more:'Real multiplayer, auction, shop and sigil.'};
+function goal(){txt(GOALS[scene]||'',W/2,80,12.5,'#ffe98a')}
+let fpsEMA=60,quality=2; /* 2 full, 1 reduced DPR, 0 minimal effects */
+/* Real universe ids/costs from the production game. unlocked/lv are derived
+   from the server state only — never seeded. */
+const BRIDES=[{id:'debra',name:'Debra',card:0,cost:120},{id:'starlight',name:'Starlight',card:1,cost:450},
+ {id:'wednesday',name:'Vandinha',card:2,cost:50},{id:'joyce',name:'Joyce',card:3,cost:250},
+ {id:'widow',name:'Black Widow',card:0,cost:750}];
+let P=null; /* full server player state, preserved and saved back whole */
+let gate='loading',gateMsg='Loading your real progress…',saveStatus='';
+const brideUnlocked=b=>!!(P&&Array.isArray(P.unlocked)&&P.unlocked.includes(b.id));
+const brideLv=b=>(P&&P.cardLevels&&Math.floor(Number(P.cardLevels[b.id])||0))||0;
+const S={boost:0,credits:0,energy:0,taps:0,heartTap:0,combo:0,boostUntil:0,
  flip:0,flipTarget:0,logoSwap:0,logoSwapTarget:0,logoPresent:0,heartKick:0,albumCard:0,
  hand:[0,1,2,3],used:[],selected:-1,played:[],rivalPlayed:[],mana:5,dice:6,diceRoll:0,
- hpMine:100,hpRival:36,celebrate:0,brideIdx:4,ringAnim:0,
+ hpMine:100,hpRival:36,celebrate:0,brideIdx:0,ringAnim:0,fuseA:0,fuseB:1,enchantAnim:0,
  suits:['heart','gold'],dualName:'Heart + Gold',dualPower:6,
- gems:[{n:'Obsidiana',c:'#050505',have:2,imbued:0},{n:'Safira',c:'#1457d9',have:1,imbued:0},
-       {n:'Rubi',c:'#d91438',have:1,imbued:0},{n:'Esmeralda',c:'#0fbf6e',have:1,imbued:0},
-       {n:'Ametista',c:'#9b4dca',have:1,imbued:0}],gemSel:0,imbuirArm:0,forgeAnim:0,
+ gems:[{type:'ruby',n:'Rubi',c:'#ff5f7a',img:'gem2'},{type:'topaz',n:'Topázio',c:'#ffd166',img:'gem0'},
+       {type:'emerald',n:'Esmeralda',c:'#2fe08c',img:'gem3'},{type:'sapphire',n:'Safira',c:'#5b8cff',img:'gem1'}],
+ gemSel:0,imbuirArm:0,forgeAnim:0,
  sigilTaps:0,sigilDone:0,muted:false,apiStatus:'API: checking…',mpStatus:'Multiplayer: not queued',
  auctionStatus:'Auction: loading listings…',listings:[],shopStatus:'Stars shop: acceleration only, never final cards',
  lastAction:'Tap the golden heart'};
-Object.defineProperty(S,'level',{get(){return BRIDES.filter(b=>b.unlocked).reduce((a,b)=>a+b.lv,0)}});
+Object.defineProperty(S,'level',{get(){if(!P)return 0;
+ const earned=Math.floor(Math.sqrt(Math.max(0,P.totalEarned||0)/180))+1;
+ const cards=Object.values(P.cardLevels||{}).reduce((a,v)=>a+Math.max(0,Math.floor(Number(v)||0)),0);
+ return Math.max(1,earned,cards)}});
 const particles=[],floaters=[];
+/* Approved pieces only. Scene backdrops = the 8 approved transparent fundos
+   (previously unused); each scene gets its own colour, album duplo rotates all 8. */
+const FUNDOS=['jade-ouro','magenta','vinho','ametista','cobre','amarelo','esmeralda','escarlate'];
 const SRC={heart:'assets/ui-heart-gold.webp',heartIcon:'assets/ui-heart-gold-icon.webp',
- bg:'assets/bg-more.webp',battle:'assets/bg-battle.webp',album:'assets/bg-album.webp',board:'assets/board.webp',
- evolve:'assets/bg-evolve.webp',carta:'assets/carta-000-obsidiana-ouro.webp',grade:'assets/grade-000.webp',
  logoL:'assets/logo-wednesday.webp',logoR:'assets/logo-dexter.webp',sigil:'assets/dragon-sigil-heart-heart.webp',
  energy:'assets/energy.webp',envelope:'assets/envelope.webp',star:'assets/star.webp',trophy:'assets/trophy.webp',
  mana:'assets/ui-battle-mana-orb.webp',dice:'assets/ui-battle-dice.webp',vs:'assets/ui-battle-vs.webp',
  suitHeart:'assets/suit-heart.webp',suitGold:'assets/suit-gold.webp',suitSword:'assets/suit-sword.webp',suitTool:'assets/suit-tool.webp',
  gem0:'assets/gema-obsidiana.webp',gem1:'assets/gema-safira.webp',gem2:'assets/gema-rubi.webp',gem3:'assets/gema-esmeralda.webp',gem4:'assets/gema-ametista.webp',
- anvil:'assets/forge-anvil.webp',flame:'assets/forge-flame.webp',hammer:'assets/forge-hammer.webp',
- rings:'assets/btn-rings.webp',btnForge:'assets/btn-forge.webp',btnFusion:'assets/btn-fusion.webp',btnStar:'assets/btn-star.webp',
+ anvil:'assets/forge-anvil.webp',hammer:'assets/forge-hammer.webp',btnStar:'assets/btn-star.webp',
  dualHeartGold:'assets/dual-heart-gold.webp',dualHeartSword:'assets/dual-heart-sword.webp',
  dualGoldTool:'assets/dual-gold-tool.webp',dualSwordTool:'assets/dual-sword-tool.webp',
- sigilCenter:'assets/sigil-center.webp',seal:'assets/seal.webp'};
+ sigilCenter:'assets/sigil-center.webp'};
+FUNDOS.forEach((f,i)=>SRC['fundo'+i]='assets/fundo-'+f+'-transparente.webp');
+const GRADES=[['C','Básica','c'],['B','Intermediária','b'],['A','Avançada','a'],['S','Superior','s'],
+ ['SS','Elite','ss'],['SSS','Lendária','sss'],['UR','Ultra Rara','ur'],['LR','Lendária Rara','lr'],
+ ['MR','Mítica','mr'],['EX','Especial','ex'],['US','Ultra Superior','us'],['USS','Ultra Suprema','uss'],
+ ['X','Classe X','x'],['Ω','Ômega','omega'],['000','MAX GRADE','000']];
+GRADES.forEach((g,i)=>SRC['grade'+i]='assets/grade-'+g[2]+'.webp');
+/* Card level -> grade: LV1=C ... LV15=000 MAX. One level = one grade step. */
+const gradeIdx=lv=>Math.max(0,Math.min(14,(lv||1)-1));
+const gradeOf=lv=>GRADES[gradeIdx(lv)];
 const cards=['assets/cards/img-004-d01ad12a.webp','assets/cards/img-009-1c5ebc6e.webp','assets/cards/img-010-9452f3cd.webp','assets/cards/img-011-4460ef47.webp'];
-const IMG={};let loaded=0,total=0,errors=0;
-function load(k,src){total++;const i=new Image();i.onload=()=>loaded++;i.onerror=()=>{loaded++;errors++};i.src=src;IMG[k]=i}
+const IMG={};let loaded=0,total=0,errors=0;const broken=[];
+function load(k,src){total++;const i=new Image();i.decoding='async';
+ i.onload=()=>{loaded++;backdropDirty=true};
+ i.onerror=()=>{loaded++;errors++;broken.push(src)};
+ i.src=src;IMG[k]=i;if(i.decode)i.decode().catch(()=>{})}
 Object.entries(SRC).forEach(([k,v])=>load(k,v));cards.forEach((v,i)=>load('card'+i,v));
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+const SCENE_FUNDO={tap:0,marry:1,album:2,battle:3,forge:4,more:5};
+let backdrop=null,backdropKey='',backdropDirty=true;
+function resize(){DPR=Math.min(devicePixelRatio||1,quality===2?1.5:1);W=innerWidth;H=innerHeight;
+ cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);backdropDirty=true}
 addEventListener('resize',resize);resize();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const easeOut=t=>1-Math.pow(1-t,3),easeBack=t=>{const c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
-function img(k,x,y,w,h,alpha=1,rot=0){const i=IMG[k];if(!i||!i.complete||!i.naturalWidth)return false;ctx.save();ctx.globalAlpha=alpha;
- if(rot){ctx.translate(x+w/2,y+h/2);ctx.rotate(rot);ctx.drawImage(i,-w/2,-h/2,w,h)}else ctx.drawImage(i,x,y,w,h);ctx.restore();return true}
-function imgScreen(k,x,y,w,h,alpha=1,rot=0){ctx.save();ctx.globalCompositeOperation='screen';const r=img(k,x,y,w,h,alpha,rot);ctx.restore();return r}
-function cover(k){const i=IMG[k];if(!i||!i.naturalWidth){ctx.fillStyle='#0a0714';ctx.fillRect(0,0,W,H);return}
- const s=Math.max(W/i.naturalWidth,H/i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;
- ctx.drawImage(i,(W-w)/2,(H-h)/2,w,h);ctx.fillStyle='rgba(0,0,0,.52)';ctx.fillRect(0,0,W,H)}
-function rr(x,y,w,h,r,fill,stroke,lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
-function txt(s,x,y,size=16,color='#fff',align='center',weight=800){ctx.font=`${weight} ${size}px system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=6;ctx.fillStyle=color;ctx.fillText(s,x,y);ctx.shadowBlur=0}
-function mist(now,cx,cy,w,h,hue=45){ctx.save();ctx.globalCompositeOperation='screen';
- for(let i=0;i<24;i++){const seed=i*137.5,ph=now/(reduced?4000:1600)+seed;
-  const x=cx+Math.sin(ph)*w*.62+Math.sin(seed)*w*.18,y=cy+Math.cos(ph*.8+seed)*h*.55;
-  const r=w*(.16+.10*Math.sin(ph*1.3+seed)**2),a=.05+.05*(.5+.5*Math.sin(ph*2+seed));
-  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`hsla(${hue},100%,72%,${a})`);g.addColorStop(1,'hsla(45,100%,60%,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r,r*.55,Math.sin(seed),0,6.29);ctx.fill()}ctx.restore()}
-function glowBorder(now,x,y,w,h,r=18){const p=.5+.5*Math.sin(now/420);ctx.save();
- ctx.shadowColor=`rgba(255,215,0,${.55+.4*p})`;ctx.shadowBlur=14+16*p;
- const g=ctx.createLinearGradient(x,y,x+w,y+h);const o=(now/2400)%1;
- g.addColorStop(0,'#8a6a1f');g.addColorStop(clamp(o,0,1),'#ffe98a');g.addColorStop(1,'#d4af37');
- ctx.strokeStyle=g;ctx.lineWidth=3+2*p;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();ctx.restore()}
-function burst(x,y,n=26,shape='heart'){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=1+Math.random()*4.2;
- particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2.4,life:1,r:3+Math.random()*5,shape,rot:Math.random()*6.28})}}
-function celebrate(x=W/2,y=H*.38){S.celebrate=1;burst(x,y,70,'heart');burst(x,y,40,'star');sfx('victory');
- for(let i=0;i<36;i++)particles.push({x:Math.random()*W,y:-10-Math.random()*80,vx:(Math.random()-.5)*1.4,vy:2+Math.random()*2.6,life:1.6,r:4+Math.random()*5,shape:i%2?'heart':'star',rot:Math.random()*6.28})}
-function drawParticles(){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.rot+=.06;p.life-=.014;
-  if(p.life<=0||p.y>H+24){particles.splice(i,1);continue}ctx.save();ctx.globalAlpha=clamp(p.life,0,1);ctx.translate(p.x,p.y);ctx.rotate(p.rot);
-  ctx.fillStyle=p.shape==='heart'?'#ff5f8f':'#ffd700';ctx.font=`${p.r*2.4}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(p.shape==='heart'?'❤':'★',0,0);ctx.restore()}
- for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.y-=1.25;f.life-=.018;if(f.life<=0){floaters.splice(i,1);continue}
+const ready=k=>{const i=IMG[k];return i&&i.complete&&i.naturalWidth?i:null};
+/* aspect-fit: whole piece visible, never stretched, centred on (cx,cy) */
+function fit(k,cx,cy,maxW,maxH,alpha=1,rot=0,screen=false){const i=ready(k);if(!i)return false;
+ const s=Math.min(maxW/i.naturalWidth,maxH/i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;
+ ctx.save();ctx.globalAlpha=alpha;if(screen)ctx.globalCompositeOperation='screen';
+ ctx.translate(cx,cy);if(rot)ctx.rotate(rot);ctx.drawImage(i,-w/2,-h/2,w,h);ctx.restore();return true}
+/* cover-crop: fill rect, crop overflow, never stretched (photos/backdrops) */
+function coverInto(c,k,x,y,w,h,alpha=1){const i=ready(k);if(!i)return false;
+ const s=Math.max(w/i.naturalWidth,h/i.naturalHeight),sw=w/s,sh=h/s;
+ c.save();c.globalAlpha=alpha;c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.drawImage(i,(i.naturalWidth-sw)/2,(i.naturalHeight-sh)/2,sw,sh,x,y,w,h);c.restore();return true}
+function rr(x,y,w,h,r,fill,stroke,lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);
+ if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
+function txt(s,x,y,size=16,color='#fff',align='center',weight=800){
+ ctx.font=`${weight} ${size}px system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';
+ ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillText(s,x,y+1.5);ctx.fillStyle=color;ctx.fillText(s,x,y)}
+/* prerendered backdrop: approved fundo cover + dark veil, one draw per frame */
+function drawBackdrop(){const key=scene+'/'+W+'x'+H+'/'+DPR;
+ if(backdropDirty||key!==backdropKey){backdropKey=key;backdropDirty=false;
+  backdrop=document.createElement('canvas');backdrop.width=cv.width;backdrop.height=cv.height;
+  const c=backdrop.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);
+  c.fillStyle='#070510';c.fillRect(0,0,W,H);
+  coverInto(c,'fundo'+SCENE_FUNDO[scene],0,0,W,H,.9);
+  c.fillStyle='rgba(3,2,8,.58)';c.fillRect(0,0,W,H)}
+ ctx.drawImage(backdrop,0,0,W,H)}
+/* enchantment mist: one prerendered sprite, few puffs, no per-frame gradients */
+let mistSprite=null;
+function mist(now,cx,cy,w,h){if(reduced||quality===0)return;
+ if(!mistSprite){mistSprite=document.createElement('canvas');mistSprite.width=mistSprite.height=128;
+  const c=mistSprite.getContext('2d'),g=c.createRadialGradient(64,64,4,64,64,64);
+  g.addColorStop(0,'rgba(255,220,130,.55)');g.addColorStop(1,'rgba(255,200,80,0)');
+  c.fillStyle=g;c.fillRect(0,0,128,128)}
+ ctx.save();ctx.globalCompositeOperation='screen';
+ const n=quality===2?7:4;
+ for(let i=0;i<n;i++){const seed=i*137.5,ph=now/1900+seed;
+  const x=cx+Math.sin(ph)*w*.5,y=cy+Math.cos(ph*.8+seed)*h*.42,r=w*(.34+.12*Math.sin(ph*1.3+seed));
+  ctx.globalAlpha=.16+.1*(.5+.5*Math.sin(ph*2+seed));
+  ctx.drawImage(mistSprite,x-r,y-r*.6,r*2,r*1.2)}
+ ctx.restore()}
+function glowBorder(now,x,y,w,h,r=18){const p=.5+.5*Math.sin(now/420);
+ ctx.save();ctx.globalAlpha=.35+.3*p;ctx.strokeStyle='#ffd700';ctx.lineWidth=6;
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();
+ ctx.globalAlpha=1;ctx.lineWidth=2.5;ctx.strokeStyle='#ffe98a';ctx.stroke();ctx.restore()}
+function burst(x,y,n=22,shape='heart'){const room=90-particles.length;n=Math.min(n,Math.max(0,room));
+ for(let i=0;i<n;i++){const a=Math.random()*6.28,v=60+Math.random()*240;
+  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-140,life:1,r:3+Math.random()*5,shape,rot:Math.random()*6.28})}}
+function celebrate(x=W/2,y=H*.38){S.celebrate=1;burst(x,y,44,'heart');burst(x,y,26,'star');sfx('victory');
+ for(let i=0;i<22;i++)particles.push({x:Math.random()*W,y:-10-Math.random()*70,vx:(Math.random()-.5)*80,vy:120+Math.random()*150,life:1.6,r:4+Math.random()*5,shape:i%2?'heart':'star',rot:Math.random()*6.28})}
+function drawParticles(){for(let i=particles.length-1;i>=0;i--){const p=particles[i];
+  p.x+=p.vx*DT;p.y+=p.vy*DT;p.vy+=420*DT;p.rot+=3.6*DT;p.life-=.85*DT;
+  if(p.life<=0||p.y>H+24){particles.splice(i,1);continue}
+  ctx.save();ctx.globalAlpha=clamp(p.life,0,1);ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+  ctx.fillStyle=p.shape==='heart'?'#ff5f8f':'#ffd700';ctx.beginPath();
+  if(p.shape==='heart'){const r=p.r;ctx.moveTo(0,r);
+   ctx.bezierCurveTo(-r*1.4,-r*.2,-r*.6,-r*1.3,0,-r*.45);
+   ctx.bezierCurveTo(r*.6,-r*1.3,r*1.4,-r*.2,0,r)}
+  else{for(let j=0;j<10;j++){const a=j*Math.PI/5-Math.PI/2,rad=j%2?p.r*.45:p.r;
+   const px=Math.cos(a)*rad,py=Math.sin(a)*rad;j?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath()}
+  ctx.fill();ctx.restore()}
+ for(let i=floaters.length-1;i>=0;i--){const f=floaters[i];f.y-=74*DT;f.life-=1.05*DT;
+  if(f.life<=0){floaters.splice(i,1);continue}
   ctx.globalAlpha=clamp(f.life,0,1);txt(f.s,f.x,f.y,f.size||22,f.color||'#ffd700');ctx.globalAlpha=1}
- if(S.celebrate>0){S.celebrate-=.012;const s=90+Math.sin(performance.now()/180)*8;
-  imgScreen('trophy',W/2-s/2,H*.20,s,s,clamp(S.celebrate,0,1));txt('CELEBRATION!',W/2,H*.20+s+22,28,'#ffd700','center',900)}}
-/* ---- original WebAudio sound design: no external file, no gore ---- */
-let AC=null;
-function sfx(kind){if(S.muted||reduced)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
- if(AC.state==='suspended')AC.resume();const t=AC.currentTime;
- const notes={tap:[880],magic:[659,880,1175],victory:[523,659,784,1047],imbuir:[392,587,880],marry:[523,659,784],hit:[196,147]}[kind]||[660];
- notes.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='hit'?'triangle':'sine';
-  o.frequency.value=f;g.gain.setValueAtTime(.12,t+i*.09);g.gain.exponentialRampToValueAtTime(.001,t+i*.09+.35);
-  o.connect(g).connect(AC.destination);o.start(t+i*.09);o.stop(t+i*.09+.4)})}catch(e){}}
-function frameStrips(k,x,y,w,h){const i=IMG[k];if(!i||!i.naturalWidth)return;const t=.14,iw=i.naturalWidth,ih=i.naturalHeight;
- ctx.drawImage(i,0,0,iw,ih*t,x,y,w,h*t);ctx.drawImage(i,0,ih*(1-t),iw,ih*t,x,y+h*(1-t),w,h*t);
- ctx.drawImage(i,0,0,iw*t,ih,x,y,w*t,h);ctx.drawImage(i,iw*(1-t),0,iw*t,ih,x+w*(1-t),y,w*t,h)}
-function hud(now){rr(10,10,W-20,60,16,'rgba(5,5,10,.82)','#d4af37');const bob=Math.sin(now/500)*2;
- imgScreen('heartIcon',16,16+bob,34,34);txt('UID-000',56,29,19,'#ffd700','left',900);
- txt(`LV ${S.level} • BOOST ${S.boost}`,56,54,12,'#fff','left');
- img('envelope',W-150,16-bob,30,30);txt(Math.floor(S.credits).toLocaleString(),W-114,31,15,'#ffd700','left');
- img('energy',W-150,42+bob*.6,24,24);txt(`${Math.floor(S.energy)}`,W-122,55,12,'#fff','left');
- img('star',W-72,42-bob*.6,24,24,1,Math.sin(now/700)*.25);txt(`${S.heartTap}`,W-44,55,12,'#fff','left')}
-const tabs=[['tap','❤️ TAP'],['marry','💍 MARRY'],['album','🃏 ALBUM'],['battle','⚔️ BATTLE'],['forge','🔨 FORGE'],['more','⭐ MORE']];
-function nav(now){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.92)','#d4af37');
- tabs.forEach((t,i)=>{const w=(W-16)/6,x=8+i*w,lift=scene===t[0]?Math.sin(now/420)*2:0;
-  if(scene===t[0])rr(x+3,y+6+lift,w-6,44,14,'rgba(212,175,55,.30)','#ffd700');
-  txt(t[1],x+w/2,y+28+lift,W<430?10.5:12,scene===t[0]?'#ffd700':'#ddd')})}
+ if(S.celebrate>0){S.celebrate-=.7*DT;const s=86+Math.sin(performance.now()/180)*7;
+  fit('trophy',W/2,H*.2,s,s,clamp(S.celebrate,0,1),0,true);
+  txt('CELEBRATION!',W/2,H*.2+s/2+24,27,'#ffd700','center',900)}}
+/* ---- sonoplastia: original WebAudio, prewarmed on first touch, low latency ---- */
+let AC=null,master=null;
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return AC}
+ try{AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  master=AC.createGain();master.gain.value=.9;master.connect(AC.destination);
+  if(AC.state==='suspended')AC.resume()}catch(e){AC=null}
+ return AC}
+addEventListener('pointerdown',audioInit,{capture:true});
+function sfx(kind){if(S.muted||reduced)return;if(!audioInit())return;
+ const t0=AC.currentTime+.001; /* schedule now: no stagger delay on tap */
+ const notes={tap:[880],magic:[659,880,1175],victory:[523,659,784,1047],
+  imbuir:[392,587,880],marry:[523,659,784],hit:[196,147]}[kind]||[660];
+ const gap=kind==='tap'?0:.055;
+ notes.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=t0+i*gap;
+  o.type=kind==='hit'?'triangle':'sine';o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.006);
+  g.gain.exponentialRampToValueAtTime(.001,t+.32);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+.36)})}
+function syncFromServer(){if(!P)return;
+ S.credits=Number(P.credits)||0;S.taps=Math.floor(Number(P.totalTaps)||0);
+ S.energy=Number(P.energy??P.tapEnergy)||0;S.heartTap=Math.floor(Number(P.heartTap)||0);
+ S.boost=Math.floor(Number(P.heartBoost)||0)}
+let saveTimer=0,saving=false,saveDirty=false;
+function markDirty(){if(!P)return;
+ P.credits=Math.floor(S.credits);P.totalTaps=S.taps;P.energy=Math.floor(S.energy);
+ P.heartTap=S.heartTap;P.heartBoost=S.boost;saveDirty=true;saveStatus='Saving…';
+ clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,700)}
+async function saveNow(){if(!P||saving||!saveDirty)return;saving=true;saveDirty=false;
+ try{const uid=TG.initDataUnsafe.user.id;
+  const r=await fetch(API+'/player/'+encodeURIComponent(uid),{method:'POST',
+   headers:{'Content-Type':'application/json','X-Telegram-Init-Data':TG.initData},
+   body:JSON.stringify({credits:Math.floor(S.credits),level:S.level,
+    cards:(P.unlocked||[]).slice(),taps:S.taps,player_kind:'telegram',
+    client_saved_at:Date.now(),state:P})});
+  if(!r.ok)throw new Error(r.status);saveStatus='Saved ✓'}
+ catch(e){saveStatus='Save failed — will retry';saveDirty=true;
+  clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,5000)}
+ saving=false;if(saveDirty)saveNow()}
+async function bootPlayer(){
+ if(!(TG&&TG.initData&&TG.initDataUnsafe&&TG.initDataUnsafe.user)){
+  gate='telegram';gateMsg='Open inside Telegram to play with your real progress.';
+  refreshOnline();return}
+ try{if(TG.ready)TG.ready();if(TG.expand)TG.expand();
+  const uid=TG.initDataUnsafe.user.id;
+  const r=await fetch(API+'/player/'+encodeURIComponent(uid),
+   {headers:{'X-Telegram-Init-Data':TG.initData}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  if(!d||!d.state||typeof d.state.credits!=='number')throw new Error('empty save');
+  P=d.state;P.unlocked=P.unlocked||[];P.cardLevels=P.cardLevels||{};
+  P.gems=P.gems||{};P.cardGems=P.cardGems||{};P.cardEnchants=P.cardEnchants||{};
+  P.fusedCards=P.fusedCards||[];P.fusedWith=P.fusedWith||[];P.forgeLog=P.forgeLog||[];
+  syncFromServer();gate='ready';S.lastAction='Real progress loaded';refreshOnline()}
+ catch(e){gate='error';gateMsg='Could not load your progress ('+e.message+'). Nothing was faked or overwritten.'}}
+function drawGate(now){drawBackdrop();
+ fit('heart',W/2,H*.3,190,190,1,0,true);
+ txt('UID-000',W/2,H*.3+128,30,'#ffd700','center',900);
+ txt(gate==='loading'?'LOADING…':gate==='telegram'?'OPEN IN TELEGRAM':'CONNECTION ERROR',
+  W/2,H*.3+168,19,'#fff','center',900);
+ const words=gateMsg.split(' ');let line='',ly=H*.3+202;
+ words.forEach(w=>{if((line+' '+w).length>34){txt(line,W/2,ly,14,'#eee');ly+=22;line=w}
+  else line=line?line+' '+w:w});
+ if(line)txt(line,W/2,ly,14,'#eee');
+ txt(S.apiStatus,W/2,ly+44,12,'#9be7ff');
+ if(gate==='error')button('retryBoot','RETRY',W/2-80,ly+66,160,42,14);
+ txt('No fake scoreboard. Your level, Boost and credits',W/2,H-96,12,'#ccc');
+ txt('come from the server, inside Telegram.',W/2,H-74,12,'#ccc')}
+function hud(){rr(10,10,W-20,58,16,'rgba(5,5,10,.86)','#d4af37');
+ fit('heartIcon',34,39,36,36,1,0,true);
+ txt('UID-000',58,28,19,'#ffd700','left',900);
+ txt(`LV ${S.level} • BOOST ${S.boost}${saveStatus?' • '+saveStatus:''}`,58,53,11,'#fff','left');
+ fit('envelope',W-138,29,30,26);txt(Math.floor(S.credits).toLocaleString(),W-118,29,15,'#ffd700','left');
+ fit('energy',W-138,54,22,22,1,0,true);txt(`${Math.floor(S.energy)}`,W-122,54,12,'#fff','left');
+ fit('star',W-66,54,22,22,1,0,true);txt(`${S.heartTap}`,W-50,54,12,'#fff','left')}
+const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['battle','BATTLE'],['forge','FORGE'],['more','ONLINE']];
+function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');
+ tabs.forEach((t,i)=>{const w=(W-16)/6,x=8+i*w;
+  if(scene===t[0])rr(x+3,y+6,w-6,44,14,'rgba(212,175,55,.32)','#ffd700');
+  txt(t[1],x+w/2,y+28,W<430?10.5:12,scene===t[0]?'#ffd700':'#ddd')})}
 let heartBox={x:0,y:0,w:0,h:0};const buttons=[];
-function button(id,label,x,y,w,h,now,size=14){buttons.push({id,x,y,w,h});const p=.5+.5*Math.sin(now/500);
- rr(x,y,w,h,14,`rgba(90,64,8,${.82+.12*p})`,'#ffd700',2);txt(label,x+w/2,y+h/2,size,'#ffe98a','center',900)}
-function panel(x,y,w,h){rr(x,y,w,h,18,'rgba(5,5,12,.78)','#d4af37')}
+function button(id,label,x,y,w,h,size=14){buttons.push({id,x,y,w,h});
+ rr(x,y,w,h,14,'rgba(90,64,8,.92)','#ffd700',2);txt(label,x+w/2,y+h/2,size,'#ffe98a','center',900)}
+function panel(x,y,w,h){rr(x,y,w,h,18,'rgba(5,5,12,.82)','#d4af37')}
 /* ---- TAP / BOOST ---- */
-function tapHeart(x=W/2,y=H*.42){if(S.energy<1){S.lastAction='No energy — regenerating';return S.taps}
+function tapHeart(x=W/2,y=H*.36){if(S.energy<1){S.lastAction='No energy — regenerating';return S.taps}
+ sfx('tap'); /* sound first, same touch, no perceived delay */
  S.energy-=1;S.taps++;S.heartTap++;S.combo++;S.heartKick=1;
- const mult=performance.now()<S.boostUntil?2:1;S.credits+=9.27*mult;sfx('tap');
+ const gain=9.27;S.credits+=gain;if(P)P.totalEarned=(Number(P.totalEarned)||0)+gain;
  if(S.heartTap>=100){S.heartTap-=100;S.boost++;floaters.push({x,y:y-70,s:'+1 BOOST!',life:1.4,size:28});celebrate(x,y)}
- burst(x,y,24,'heart');floaters.push({x,y:y-30,s:`+1 ❤️  +${Math.round(9.27*mult)} credits`,life:1,size:20});
- if(S.combo>0&&S.combo%10===0){floaters.push({x:W/2,y:H*.22,s:`COMBO ×${S.combo}`,life:1.3,size:30});celebrate(x,y)}
+ burst(x,y,18,'heart');floaters.push({x,y:y-34,s:`+1 Heart  +${Math.round(gain)} credits`,life:1,size:19});markDirty();
+ if(S.combo>0&&S.combo%10===0){floaters.push({x:W/2,y:H*.2,s:`COMBO ×${S.combo}`,life:1.3,size:30});celebrate(x,y)}
  S.lastAction='Heart credited';return S.taps}
-function useBoost(){if(S.boost<1){S.lastAction='No Boost left';return false}
- S.boost--;S.boostUntil=performance.now()+30000;sfx('magic');celebrate(W/2,H*.4);
- S.lastAction='Boost active: ×2 credits for 30s';return true}
-function drawTap(now){cover('bg');buttons.length=0;hud(now);
- S.energy=Math.min(400,S.energy+1/180);
- const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.14:0;S.heartKick=Math.max(0,S.heartKick-.045);
- const pulse=reduced?1:1+Math.sin(now/300)*.035,size=Math.min(W*.62,280)*(pulse+kick);
- const cx=W/2,cy=H*.38;heartBox={x:cx-size/2,y:cy-size/2,w:size,h:size};
- mist(now,cx,cy,size*1.25,size*1.1,45);
- const g=ctx.createRadialGradient(cx,cy,10,cx,cy,size*.9);g.addColorStop(0,'rgba(255,215,0,.5)');g.addColorStop(1,'rgba(255,215,0,0)');
- ctx.fillStyle=g;ctx.fillRect(0,cy-size,W,size*2);
- ['suitHeart','suitGold','suitSword','suitTool'].forEach((k,i)=>{const a=now/2600+i*Math.PI/2;
-  const ox=cx+Math.cos(a)*size*.62,oy=cy+Math.sin(a)*size*.52,s=42+Math.sin(now/400+i)*4;
-  imgScreen(k,ox-s/2,oy-s/2,s,s,.96,Math.sin(now/600+i)*.18)});
- ctx.save();ctx.globalCompositeOperation='screen';const ok=img('heart',heartBox.x,heartBox.y,size,size);ctx.restore();
- if(!ok)txt('❤️',cx,cy,140);
- txt('TAP TO MARRY',cx,cy+size/2+26,25,'#ffd700','center',900);
- const boostOn=now<S.boostUntil;
- txt(`Taps ${S.taps} • Combo ×${S.combo}${boostOn?' • BOOST ×2 '+Math.ceil((S.boostUntil-now)/1000)+'s':''}`,cx,cy+size/2+52,13,'#eee');
- for(let i=0;i<5;i++){const s=32+Math.max(0,Math.sin(now/380-i*.7))*8,x=cx-104+i*52;
-  img('gem'+i,x-s/2,H-176-s/2,s,s,.95,Math.sin(now/700+i)*.12)}
- const bw=W-56;rr(28,H-148,bw,14,7,'rgba(0,0,0,.65)','#d4af37');
- rr(30,H-146,(bw-4)*(S.heartTap/100),10,5,'#ff5f8f');glowBorder(now,28,H-148,bw,14,7);
- txt('100 Heart TAP = 1 Boost',cx,H-122,11,'#ddd');
- button('useBoost',`⚡ USE BOOST (${S.boost})`,W/2-95,H-112,190,38,now,13);
- nav(now)}
+function useBoost(){ /* real Heart Boost: level up the album card, cost = current level */
+ const b=BRIDES[S.albumCard];if(!brideUnlocked(b)){S.lastAction='Marry '+b.name+' first';return false}
+ const cost=Math.max(1,brideLv(b));
+ if(S.boost<cost){S.lastAction=`Need ${cost} Heart Boost to level ${b.name}`;return false}
+ S.boost-=cost;P.cardLevels[b.id]=brideLv(b)+1;sfx('magic');celebrate(W/2,H*.38);markDirty();
+ S.lastAction=`${b.name} LV ${P.cardLevels[b.id]} • GRADE ${gradeOf(P.cardLevels[b.id])[0]} ${gradeOf(P.cardLevels[b.id])[1]}! Player LV ${S.level}`;return true}
+function drawTap(now){drawBackdrop();buttons.length=0;hud();goal();
+ S.energy=Math.min(400,S.energy+DT/3);if(P)P.energy=S.energy;
+ const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.13:0;
+ S.heartKick=Math.max(0,S.heartKick-2.7*DT);
+ const pulse=reduced?1:1+Math.sin(now/300)*.03,size=Math.min(W*.6,262)*(pulse+kick);
+ const cx=W/2,cy=H*.35;heartBox={x:cx-size/2,y:cy-size/2,w:size,h:size};
+ mist(now,cx,cy,size,size*.9);
+ if(!fit('heart',cx,cy,size,size,1,0,true))txt('♥',cx,cy,130,'#ffd700');
+ txt('TAP TO MARRY',cx,cy+size/2+30,25,'#ffd700','center',900);
+ txt(`Taps ${S.taps} • Combo ×${S.combo}`,cx,cy+size/2+58,13,'#eee');
+ const bw=W-56,by=H-150;rr(28,by,bw,14,7,'rgba(0,0,0,.7)','#d4af37');
+ rr(30,by+2,(bw-4)*(S.heartTap/100),10,5,'#ff5f8f');
+ txt('100 Heart TAP = 1 Boost',cx,by+30,11,'#ddd');
+ button('useBoost',`UPGRADE ${BRIDES[S.albumCard].name} GRADE (${S.boost} Boost)`,W/2-150,H-120,300,48,13);
+ nav()}
 /* ---- MARRY / UNLOCK ---- */
-function marry(){const b=BRIDES[S.brideIdx];if(!b||b.unlocked){S.lastAction='Already married';return false}
+function marry(){const b=BRIDES[S.brideIdx];if(!b||brideUnlocked(b)){S.lastAction='Already married';return false}
  if(S.credits<b.cost){S.lastAction=`Need ${b.cost} credits to marry ${b.name}`;return false}
- S.credits-=b.cost;b.unlocked=true;S.ringAnim=1;sfx('marry');celebrate(W/2,H*.36);
+ S.credits-=b.cost;P.unlocked.push(b.id);
+ if(!P.cardLevels[b.id])P.cardLevels[b.id]=1;
+ S.ringAnim=1;sfx('marry');celebrate(W/2,H*.34);markDirty();
  S.lastAction=`Married ${b.name}! Card unlocked, level ${S.level}`;return true}
-function drawMarry(now){cover('evolve');buttons.length=0;hud(now);
- txt('MARRY IN EVERY UNIVERSE',W/2,92,20,'#ffd700','center',900);
- const b=BRIDES[S.brideIdx],w=Math.min(W*.52,224),h=w*1.42,x=(W-w)/2,y=112,cx=W/2,cy=y+h/2;
- mist(now,cx,cy,w*1.4,h*1.05,b.unlocked?45:320);
- img('card'+b.card,x,y,w,h,b.unlocked?1:.55);frameStrips('grade',x-6,y-6,w+12,h+12);glowBorder(now,x-8,y-8,w+16,h+16,20);
- if(!b.unlocked)txt('🔒',cx,cy,64);
- if(S.ringAnim>0){S.ringAnim-=.012;const s=70+Math.sin(now/200)*8;
-  imgScreen('rings',cx-s/2,y-34,s,s,clamp(S.ringAnim,0,1))}
- txt(`${b.name} • LV ${b.lv}${b.unlocked?' • MARRIED ❤️':' • '+b.cost+' credits'}`,cx,y+h+24,16,'#ffd700');
- txt(S.lastAction,cx,y+h+48,12,'#eee');
- button('bridePrev','◀ PREV',28,H-124,(W-68)/3,44,now,13);
- button('marry',b.unlocked?'❤️ MARRIED':'💍 MARRY',36+(W-68)/3,H-124,(W-68)/3,44,now,13);
- button('brideNext','NEXT ▶',44+2*(W-68)/3,H-124,(W-68)/3,44,now,13);
- nav(now)}
-/* ---- ALBUM FLIP ---- */
+function drawMarry(now){drawBackdrop();buttons.length=0;hud();goal();
+ const b=BRIDES[S.brideIdx],w=Math.min(W*.6,252),h=w*1.25,x=(W-w)/2,y=116,cx=W/2;
+ mist(now,cx,y+h/2,w,h*.9);
+ coverInto(ctx,'card'+b.card,x,y,w,h,brideUnlocked(b)?1:.5);
+ glowBorder(now,x-4,y-4,w+8,h+8,16);
+ if(!brideUnlocked(b))txt('LOCKED',cx,y+h/2,26,'#ffd700','center',900);
+ if(S.ringAnim>0)S.ringAnim=Math.max(0,S.ringAnim-.7*DT);
+ txt(`${b.name} • LV ${brideLv(b)} • GRADE ${gradeOf(brideLv(b))[0]}${brideUnlocked(b)?' • MARRIED':' • '+b.cost+' credits'}`,cx,y+h+28,15,'#ffd700');
+ txt(S.lastAction,cx,y+h+54,12,'#eee');
+ const bw=(W-68)/3;
+ button('bridePrev','◀ PREV',28,H-124,bw,44,13);
+ button('marry',brideUnlocked(b)?'MARRIED':'MARRY',36+bw,H-124,bw,44,13);
+ button('brideNext','NEXT ▶',44+2*bw,H-124,bw,44,13);
+ nav()}
+/* ---- ALBUM duplo: fundo aprovado + foto do casal na área vazada +
+        logos 35,2% embaixo, selo coração no corredor, slots de gema ---- */
 function flipCard(){S.flipTarget=S.flipTarget?0:1;if(S.flipTarget)S.logoPresent=0;sfx('magic');S.lastAction='Card flip';return S.flipTarget}
 function swapLogos(){S.logoSwapTarget=S.logoSwapTarget?0:1;S.lastAction='Logos swap sides';return S.logoSwapTarget}
-function drawAlbum(now){cover('album');buttons.length=0;hud(now);
- S.flip+=(S.flipTarget-S.flip)*(reduced?.25:.11);if(Math.abs(S.flipTarget-S.flip)<.01)S.flip=S.flipTarget;
- S.logoSwap+=(S.logoSwapTarget-S.logoSwap)*(reduced?.3:.07);if(Math.abs(S.logoSwapTarget-S.logoSwap)<.01)S.logoSwap=S.logoSwapTarget;
- if(S.flip>.92)S.logoPresent=Math.min(1,S.logoPresent+.025);
- const w=Math.min(W*.56,246),h=w*1.42,x=(W-w)/2,y=86,cx=W/2,cy=y+h/2;
- mist(now,cx,cy,w*1.35,h*1.05,S.flip>.5?285:45);
+function drawAlbum(now){drawBackdrop();buttons.length=0;hud();goal();
+ const k=reduced?1:1-Math.pow(.0015,DT); /* frame-rate independent easing */
+ S.flip+=(S.flipTarget-S.flip)*k;if(Math.abs(S.flipTarget-S.flip)<.01)S.flip=S.flipTarget;
+ S.logoSwap+=(S.logoSwapTarget-S.logoSwap)*(reduced?1:1-Math.pow(.01,DT));
+ if(Math.abs(S.logoSwapTarget-S.logoSwap)<.01)S.logoSwap=S.logoSwapTarget;
+ if(S.flip>.92)S.logoPresent=Math.min(1,S.logoPresent+1.5*DT);
+ const h=Math.min(H-300,402),w=h*.557,x=(W-w)/2,y=96,cx=W/2,cy=y+h/2;
+ const bride=BRIDES[S.albumCard],lv=brideLv(bride),gi=gradeIdx(lv);
+ const fundo='fundo'+(S.albumCard%8===0?2:S.albumCard+2);
+ const ench=P&&P.cardEnchants[BRIDES[S.albumCard].id];
+ if(ench||S.enchantAnim>0){mist(now,cx,cy,w*1.15,h*.8);
+  if(S.enchantAnim>0)S.enchantAnim=Math.max(0,S.enchantAnim-.5*DT)}
  const cos=Math.cos(S.flip*Math.PI),sx=Math.max(Math.abs(cos),.02);
- ctx.save();ctx.translate(cx,cy);ctx.scale(sx,1+Math.sin(S.flip*Math.PI)*.03);ctx.translate(-cx,-cy);
- if(cos>=0){img('card'+S.albumCard,x,y,w,h);frameStrips('grade',x-6,y-6,w+12,h+12)}
- else{img('carta',x,y,w,h);imgScreen('sigil',cx-36,y+20,72,72,.96,Math.sin(now/900)*.05);
-  const lw=w*.352,lh=44,ly=y+h-64,leftX=x+12,rightX=x+w-lw-12;
-  const pres=easeBack(clamp(S.logoPresent,0,1)),sw=easeOut(clamp(S.logoSwap,0,1)),arc=Math.sin(sw*Math.PI)*-34;
-  img('logoL',lerp(cx-lw/2,lerp(leftX,rightX,sw),pres),lerp(cy,ly+arc,pres),lw,lh,clamp(S.logoPresent*1.4,0,1));
-  img('logoR',lerp(cx-lw/2,lerp(rightX,leftX,sw),pres),lerp(cy,ly-arc,pres),lw,lh,clamp(S.logoPresent*1.4,0,1));
-  const hs=44+Math.sin(now/360)*5;imgScreen('heartIcon',cx-hs/2,ly-6,hs,hs,.98)}
- ctx.restore();glowBorder(now,x-8,y-8,w+16,h+16,20);
- txt(S.flip>.5?'BACK — logos present & swap':'FRONT — double tap flips',cx,y+h+22,14,'#ffd700');
+ ctx.save();ctx.translate(cx,cy);ctx.scale(sx,1);ctx.translate(-cx,-cy);
+ if(cos>=0){ /* FRONT: grade frame of the card's current grade */
+  fit('grade'+gi,cx,cy,w,h);
+  coverInto(ctx,'card'+S.albumCard,x+w*.14,y+h*.185,w*.72,h*.47);
+  txt(bride.name,cx,y+h*.82,17,'#ffd700','center',900);
+  txt(`LV ${lv} • GRADE ${GRADES[gi][0]} ${GRADES[gi][1]}`,cx,y+h*.885,12.5,'#fff');
+ }else{ /* BACK duplo: couple photo in the hollow area + fundo */
+  const hx=x+w*.075,hy=y+h*.055,hw=w*.85,hh=h*.405;
+  coverInto(ctx,'card'+S.albumCard,hx,hy,hw,hh);
+  fit(fundo,cx,cy,w,h);
+ if(cos<0){ /* back: gem slots, logos, heart seal — separate bands, zero collision */
+  for(let i=0;i<5;i++){const gx=cx-56+i*28;
+   fit('gem'+i,gx,y+h-104,24,24,.97)}
+  const lw=w*.352,lh=lw*.33,ly=y+h-52,leftX=x+w*.045+lw/2,rightX=x+w*.955-lw/2;
+  const pres=easeBack(clamp(S.logoPresent,0,1)),sw=easeOut(clamp(S.logoSwap,0,1));
+  const arc=Math.sin(sw*Math.PI)*-22,a=clamp(S.logoPresent*1.4,0,1);
+  fit('logoL',lerp(cx,lerp(leftX,rightX,sw),pres),lerp(ly,ly+arc,pres),lw,lh,a);
+  fit('logoR',lerp(cx,lerp(rightX,leftX,sw),pres),lerp(ly,ly-arc,pres),lw,lh,a);
+  const hs=38+Math.sin(now/360)*4;
+  fit('heartIcon',cx,ly,hs,hs,.98,0,true)}}
+ ctx.restore();
+ const next=gi<14?GRADES[gi+1]:null;
+ txt(next?`Next grade ${next[0]} ${next[1]} at LV ${lv+1} • cost ${Math.max(1,lv)} Boost`
+   :'000 MAX GRADE reached',cx,y+h+22,12.5,'#ffe98a');
+ const lw2=(W-32)/15;
+ GRADES.forEach((g,i)=>{const gx=16+i*lw2;
+  rr(gx+1,y+h+34,lw2-2,22,6,i===gi?'rgba(212,175,55,.55)':'rgba(0,0,0,.6)',
+   i===gi?'#ffd700':'#555');
+  txt(g[0],gx+lw2/2,y+h+45,g[0].length>2?7.5:9,i===gi?'#fff':'#aaa')});
+ if(ench)txt('✨ ENCHANTED: '+ench,cx,y+h+70,12,'#c792ff');
+ button('useBoost',next?`UPGRADE TO LV ${lv+1} • GRADE ${next[0]} (${Math.max(1,lv)} Boost)`:'MAX GRADE',
+  W/2-150,H-180,300,50,14);
  const bw4=(W-52)/4;
- button('cardPrev','◀ CARD',16,H-124,bw4,44,now,12);
- button('flip','↻ FLIP',20+bw4,H-124,bw4,44,now,12);
- button('swap','⇄ LOGOS',24+2*bw4,H-124,bw4,44,now,12);
- button('cardNext','CARD ▶',28+3*bw4,H-124,bw4,44,now,12);
- nav(now)}
+ button('cardPrev','◀ CARD',16,H-124,bw4,44,12);
+ button('flip','FLIP',20+bw4,H-124,bw4,44,12);
+ button('swap','LOGOS ⇄',24+2*bw4,H-124,bw4,44,12);
+ button('cardNext','CARD ▶',28+3*bw4,H-124,bw4,44,12);
+ nav()}
 /* ---- BATTLE board / mana / dice ---- */
 function playCard(handIdx,col){if(S.used.includes(handIdx)||S.played.some(p=>p.c===col))return false;
  if(S.mana<2){S.lastAction='Not enough mana';return false}
@@ -195,83 +352,145 @@ function playCard(handIdx,col){if(S.used.includes(handIdx)||S.played.some(p=>p.c
  const imbued=S.gems.reduce((a,g)=>a+g.imbued,0);
  const dmg=8+S.dice+S.dualPower+imbued*2;
  setTimeout(()=>{S.hpRival=Math.max(0,S.hpRival-dmg);
-  floaters.push({x:W/2,y:150,s:`-${dmg} RIVAL HP`,life:1.2,size:24,color:'#ff8fab'});burst(W/2,170,30,'star');
-  if(S.hpRival<=0){celebrate();S.lastAction='Victory! Fatality of hearts, no gore'}},650);
+  floaters.push({x:W/2,y:150,s:`-${dmg} RIVAL HP`,life:1.2,size:24,color:'#ff8fab'});burst(W/2,170,22,'star');
+  if(S.hpRival<=0){celebrate();S.lastAction='Victory! Fatality of hearts, no gore';
+   if(P){P.boardStats=P.boardStats||{wins:0,losses:0,played:0};P.boardStats.wins++;P.boardStats.played++;markDirty()}}},650);
  setTimeout(()=>{if(S.hpRival>0&&S.rivalPlayed.length<3){const c=S.rivalPlayed.length;
    S.rivalPlayed.push({c,card:(handIdx+1)%4,born:performance.now()});
    S.hpMine=Math.max(0,S.hpMine-6);floaters.push({x:W/2,y:H-210,s:'-6 YOUR HP',life:1,size:20,color:'#ff8fab'})}},1150);
  S.selected=-1;S.lastAction='Card played';return true}
-function hpBar(x,y,w,hp,max,color,label){rr(x,y,w,16,8,'rgba(0,0,0,.65)','#d4af37');
+function hpBar(x,y,w,hp,max,color,label){rr(x,y,w,16,8,'rgba(0,0,0,.7)','#d4af37');
  rr(x+2,y+2,(w-4)*clamp(hp/max,0,1),12,6,color);txt(`${label} ${hp}`,x+w/2,y+8,11,'#fff')}
-function drawBattle(now){cover('battle');buttons.length=0;hud(now);
- S.mana=Math.min(10,S.mana+1/240);
- txt('BATTLE BOARD',W/2,86,20,'#ffd700','center',900);
- img('vs',W/2-24,96,48,48,.95,Math.sin(now/650)*.08);
- hpBar(16,104,(W-64)/2,S.hpRival,36,'#ff5577','RIVAL');hpBar(W/2+16,104,(W-64)/2,S.hpMine,100,'#37d67a','YOU');
- const bw=W-24,bx=12,by=150,bh=H-352;rr(bx,by,bw,bh,18,'rgba(0,0,0,.55)','#d4af37');img('board',bx,by,bw,bh,.30);
- mist(now,W/2,by+bh/2,bw,bh,265);
+function drawBattle(now){drawBackdrop();buttons.length=0;hud();goal();
+ S.mana=Math.min(10,S.mana+DT/4);
+ button('queue','MULTIPLAYER QUEUE ▶',W/2-110,96,220,36,12);
+ hpBar(16,140,(W-108)/2,S.hpRival,36,'#ff5577','RIVAL');
+ hpBar(W/2+38,140,(W-108)/2,S.hpMine,100,'#37d67a','YOU');
+ fit('vs',W/2,148,44,38,.97,0,true);
+ const bw=W-24,bx=12,by=172,bh=H-372;
+ rr(bx,by,bw,bh,18,'rgba(4,3,10,.72)','#d4af37');
  for(let r=0;r<2;r++)for(let c=0;c<3;c++){const cw=(bw-32)/3,ch=(bh-36)/2,x=bx+8+c*(cw+8),y=by+8+r*(ch+8);
-  rr(x,y,cw,ch,12,'rgba(255,255,255,.06)',r?'#ffd700':'#ff5577');txt(r?'YOUR AREA':'RIVAL',x+cw/2,y+15,11,r?'#ffd700':'#ff99aa');
+  rr(x,y,cw,ch,12,'rgba(255,255,255,.05)',r?'#ffd700':'#ff5577');
+  txt(r?'YOUR AREA':'RIVAL',x+cw/2,y+15,11,r?'#ffd700':'#ff99aa');
   const p=(r?S.played:S.rivalPlayed).find(q=>q.c===c);
   if(p){const t=clamp((now-p.born)/520,0,1),e=easeBack(t);
-   const fx=p.fromX??x+cw/2,fy=p.fromY??y+ch/2,px=lerp(fx,x+cw/2,e),py=lerp(fy,y+ch/2+8,e),s=.55+.45*e;
+   const fx=p.fromX??x+cw/2,fy=p.fromY??y+ch/2,px=lerp(fx,x+cw/2,e),py=lerp(fy,y+ch/2+10,e),s=.55+.45*e;
    const lunge=(r&&now-p.born>620&&now-p.born<980)?Math.sin((now-p.born-620)/360*Math.PI)*-16:0;
-   img('card'+p.card,px-(cw-18)*s/2,py+lunge-(ch-38)*s/2,(cw-18)*s,(ch-38)*s);
-   if(t<1||lunge)glowBorder(now,x+4,y+22,cw-8,ch-28,10)}}
- S.diceRoll=Math.max(0,S.diceRoll-.02);
- const ds=40+S.diceRoll*14;imgScreen('dice',18,H-196,ds,ds,1,S.diceRoll*Math.sin(now/60)*.7);
- txt(`DICE ${S.dice}`,66,H-176,13,'#fff','left');
- imgScreen('mana',W-128,H-196,38,38,.97,Math.sin(now/600)*.15);
- txt(`MANA ${Math.floor(S.mana)}`,W-86,H-176,13,'#9be7ff','left');
- const hy=H-150,hw=(W-40)/4;
+   coverInto(ctx,'card'+p.card,px-(cw-20)*s/2,py+lunge-(ch-42)*s/2,(cw-20)*s,(ch-42)*s)}}
+ S.diceRoll=Math.max(0,S.diceRoll-1.2*DT);
+ const ds=40+S.diceRoll*14;
+ fit('dice',36,H-178,ds,ds,1,S.diceRoll*Math.sin(now/60)*.7,true);
+ txt(`DICE ${S.dice}`,64,H-178,13,'#fff','left');
+ fit('mana',W-118,H-178,38,38,.97,0,true);
+ txt(`MANA ${Math.floor(S.mana)}`,W-94,H-178,13,'#9be7ff','left');
+ const hy=H-152,hw=(W-40)/4;
  S.hand.forEach((card,i)=>{const x=12+i*(hw+5),used=S.used.includes(i);
-  const lift=S.selected===i?-16+Math.sin(now/300)*3:Math.sin(now/800+i)*2;
-  rr(x,hy+lift,hw,88,10,'rgba(0,0,0,.72)',S.selected===i?'#ffd700':'#888');
-  img('card'+card,x+3,hy+3+lift,hw-6,82,used?.28:1);
-  if(S.selected===i)glowBorder(now,x,hy+lift,hw,88,10);
+  const lift=S.selected===i?-14:0;
+  rr(x,hy+lift,hw,88,10,'rgba(0,0,0,.75)',S.selected===i?'#ffd700':'#888');
+  coverInto(ctx,'card'+card,x+3,hy+3+lift,hw-6,82,used?.3:1);
   if(used)txt('PLAYED',x+hw/2,hy+44,11,'#ffd700')});
- nav(now)}
+ nav()}
 /* ---- FORGE: dual-suit fusion + gems Imbuir/Desimbuir ---- */
-const SUITS=[['heart','❤️ Heart','suitHeart'],['gold','♦️ Gold','suitGold'],['sword','♠️ Sword','suitSword'],['tool','🛠️ Tool','suitTool']];
+const SUITS=[['heart','Heart','suitHeart'],['gold','Gold','suitGold'],['sword','Sword','suitSword'],['tool','Tool','suitTool']];
 const DUAL_IMG={'heart-gold':'dualHeartGold','heart-sword':'dualHeartSword','gold-tool':'dualGoldTool','sword-tool':'dualSwordTool'};
+const GEM_GRADES=['small','medium','large','perfect'];
+const gemCount=t=>GEM_GRADES.reduce((a,g)=>a+((P&&P.gems[t+'_'+g])||0),0);
+const socketed=t=>{if(!P)return 0;let n=0;
+ Object.values(P.cardGems||{}).forEach(slots=>(slots||[]).forEach(g=>{if(g&&g.startsWith(t+'_'))n++}));return n};
 function fuse(){const[a,b]=S.suits;S.dualName=`${a} + ${b}`;S.dualPower=a===b?10:6;S.forgeAnim=1;sfx('magic');
- burst(W/2,H*.34,44,'star');S.lastAction=`Dual suit fused: ${S.dualName} (+${S.dualPower} battle)`;return S.dualName}
-function imbuir(){const g=S.gems[S.gemSel];
- if(S.imbuirArm!==1){S.imbuirArm=1;S.lastAction=`Imbuir ${g.n}? Absorption is irreversible — tap CONFIRM`;return false}
- S.imbuirArm=0;if(g.have<1){S.lastAction=`No ${g.n} gem left`;return false}
- g.have--;g.imbued++;S.forgeAnim=1;sfx('imbuir');burst(W/2,H*.4,50,'star');
- S.lastAction=`${g.n} imbued into your card (+2 battle)`;return true}
-function desimbuir(){const g=S.gems[S.gemSel];S.imbuirArm=0;
- if(g.imbued<1){S.lastAction=`No ${g.n} essence to release`;return false}
+ burst(W/2,H*.3,30,'star');S.lastAction=`Dual suit: ${S.dualName} (+${S.dualPower} battle)`;return S.dualName}
+function fuseCards(){const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
+ if(A.id===B.id){S.lastAction='Pick two different cards to fuse';return false}
+ if(!brideUnlocked(A)||!brideUnlocked(B)){S.lastAction='Both cards must be married/unlocked';return false}
+ const id='fused-'+[A.id,B.id].sort().join('-');
+ if(P.fusedCards.some(c=>c.id===id)){S.lastAction='Already fused: '+A.name+' + '+B.name;return false}
+ P.fusedCards.push({id,a:A.id,b:B.id,at:Date.now()});
+ if(!P.fusedWith.includes(B.id))P.fusedWith.push(B.id);
+ S.forgeAnim=1;sfx('magic');celebrate(W/2,H*.3);markDirty();
+ S.lastAction=`Card fusion done: ${A.name} + ${B.name}`;return true}
+function imbuir(){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];
+ if(S.imbuirArm!==1){S.imbuirArm=1;
+  S.lastAction=`Imbuir ${g.n} into ${card.name}? Tap CONFIRM`;return false}
+ S.imbuirArm=0;
+ const grade=GEM_GRADES.find(gr=>(P.gems[g.type+'_'+gr]||0)>0);
+ if(!grade){S.lastAction=`No ${g.n} gem in your real inventory`;return false}
+ const slots=P.cardGems[card.id]=P.cardGems[card.id]||[null,null];
+ const slot=slots.indexOf(null);
+ if(slot<0){S.lastAction=card.name+' sockets full (2/2)';return false}
+ P.gems[g.type+'_'+grade]--;slots[slot]=g.type+'_'+grade;
+ P.forgeLog.push({at:Date.now(),action:'embed',card:card.id,gem:slots[slot]});
+ S.forgeAnim=1;S.enchantAnim=1;sfx('imbuir');burst(W/2,H*.36,34,'star');markDirty();
+ S.lastAction=`${g.n} (${grade}) imbued into ${card.name}`;return true}
+function desimbuir(){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];S.imbuirArm=0;
+ const slots=P.cardGems[card.id]||[];
+ const slot=slots.findIndex(x=>x&&x.startsWith(g.type+'_'));
+ if(slot<0){S.lastAction=`No ${g.n} socketed in ${card.name}`;return false}
  if(S.credits<100){S.lastAction='Desimbuir costs 100 credits';return false}
- S.credits-=100;g.imbued--;g.have++;sfx('magic');
- S.lastAction=`${g.n} essence released (Desimbuir)`;return true}
-function drawForge(now){cover('evolve');buttons.length=0;hud(now);
- txt('FORGE — FUSION & GEMS',W/2,90,19,'#ffd700','center',900);
- mist(now,W/2,H*.32,W*.8,190,20);
- const fl=54+Math.sin(now/240)*7;imgScreen('flame',W/2-fl/2,104,fl,fl,.95);
- imgScreen('anvil',W/2-52,150,104,80,.97);
- const hm=52;imgScreen('hammer',W/2+34,118+Math.abs(Math.sin(now/420))*-16,hm,hm,1,-.5+Math.sin(now/420)*.35);
- if(S.forgeAnim>0){S.forgeAnim-=.02;if(Math.random()<.6)burst(W/2,170,3,'star')}
- const dualKey=S.suits.slice().sort().join('-'),dualImg=DUAL_IMG[dualKey]||'sigil';
- const ds=74+Math.sin(now/500)*5;imgScreen(dualImg,W/2-ds/2,232,ds,ds,.97);
- txt(`Dual suit: ${S.dualName} (+${S.dualPower})`,W/2,322,14,'#ffd700');
- SUITS.forEach((s,i)=>{const bw4=(W-52)/4,x=16+i*(bw4+4);
-  const sel=S.suits.includes(s[0]);rr(x,338,bw4,52,12,sel?'rgba(212,175,55,.4)':'rgba(0,0,0,.65)',sel?'#ffd700':'#777');
-  imgScreen(s[2],x+bw4/2-15,342,30,30);txt(s[1].split(' ')[1],x+bw4/2,380,11,sel?'#ffd700':'#ddd');
-  buttons.push({id:'suit'+i,x,y:338,w:bw4,h:52})});
- button('fuse','🔥 FUSE DUAL SUIT',W/2-105,398,210,40,now,13);
- S.gems.forEach((g,i)=>{const x=W/2-104+i*52,s=i===S.gemSel?46+Math.sin(now/300)*4:36;
-  if(i===S.gemSel)glowBorder(now,x-26,H-216,52,52,14);
-  img('gem'+i,x-s/2,H-190-s/2,s,s,.97,Math.sin(now/700+i)*.12);
-  txt(`${g.have}▸${g.imbued}`,x,H-158,11,'#fff');buttons.push({id:'gem'+i,x:x-26,y:H-216,w:52,h:52})});
- const g=S.gems[S.gemSel];
- txt(`${g.n} — have ${g.have}, imbued ${g.imbued}`,W/2,H-140,13,g.c==='#050505'?'#ccc':g.c);
- txt(S.lastAction,W/2,H-120,11,'#eee');
- const bw3=(W-44)/2;
- button('imbuir',S.imbuirArm?'⚠️ CONFIRM IMBUIR':'✨ IMBUIR',16,H-112,bw3,40,now,13);
- button('desimbuir','↩ DESIMBUIR 100',28+bw3,H-112,bw3,40,now,13);
- nav(now)}
+ S.credits-=100;const gem=slots[slot];slots[slot]=null;
+ P.gems[gem]=(P.gems[gem]||0)+1;
+ P.forgeLog.push({at:Date.now(),action:'remove',card:card.id,gem});
+ sfx('magic');markDirty();S.lastAction=`${g.n} released from ${card.name} (Desimbuir)`;return true}
+const ENCHANTS={heart:'heart',gold:'gold',sword:'spades',tool:'clubs'};
+function enchant(){const card=BRIDES[S.albumCard];
+ if(!brideUnlocked(card)){S.lastAction='Marry '+card.name+' first';return false}
+ if(P.cardEnchants[card.id]){S.lastAction=card.name+' already enchanted: '+P.cardEnchants[card.id];return false}
+ if(S.credits<300){S.lastAction='Enchantment costs 300 credits';return false}
+ S.credits-=300;P.cardEnchants[card.id]=ENCHANTS[S.suits[0]]||'heart';
+ P.forgeLog.push({at:Date.now(),action:'enchant',card:card.id,enchant:P.cardEnchants[card.id],cost:300});
+ S.enchantAnim=2;S.forgeAnim=1;sfx('imbuir');celebrate(W/2,H*.3);markDirty();
+ S.lastAction=`✨ ${card.name} enchanted (${P.cardEnchants[card.id]}) — mist in Album`;return true}
+function drawForge(now){drawBackdrop();buttons.length=0;hud();goal();
+ const panels=[['fusion','1 FUSION'],['gems','2 GEMS'],['enchant','3 ENCHANT']];
+ panels.forEach((pn,i)=>{const w=(W-40)/3,x=16+i*(w+4);
+  rr(x,96,w,40,14,forgePanel===pn[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',
+   forgePanel===pn[0]?'#ffd700':'#777');
+  txt(pn[1],x+w/2,116,13,forgePanel===pn[0]?'#ffd700':'#ddd');
+  buttons.push({id:'forge-'+pn[0],x,y:96,w,h:40})});
+ mist(now,W/2,240,W*.7,190);
+ if(forgePanel==='fusion'){
+  const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
+  coverInto(ctx,'card'+A.card,36,168,118,148,brideUnlocked(A)?1:.45);
+  coverInto(ctx,'card'+B.card,W-154,168,118,148,brideUnlocked(B)?1:.45);
+  txt('+',W/2,242,40,'#ffd700','center',900);
+  txt(A.name,95,334,14,'#fff');txt(B.name,W-95,334,14,'#fff');
+  const bw3=(W-44)/3;
+  button('fuseA','CHANGE A',16,356,bw3,42,12);
+  button('fuseCards','FUSE CARDS',22+bw3,356,bw3,42,12);
+  button('fuseB','CHANGE B',28+2*bw3,356,bw3,42,12);
+  const bw4=(W-52)/4;
+  SUITS.forEach((su,i)=>{const x=16+i*(bw4+4),sel=S.suits.includes(su[0]);
+   rr(x,414,bw4,50,12,sel?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',sel?'#ffd700':'#777');
+   fit(su[2],x+bw4/2,431,28,28,1,0,true);txt(su[1],x+bw4/2,454,11,sel?'#ffd700':'#ddd');
+   buttons.push({id:'suit'+i,x,y:414,w:bw4,h:50})});
+  txt(`Dual suit ${S.dualName} (+${S.dualPower} battle) • Fused cards ${(P.fusedCards||[]).length}`,W/2,492,12.5,'#ffd700');
+ }else if(forgePanel==='gems'){
+  fit('anvil',W/2,226,150,150,.97,0,true);
+  fit('hammer',W/2+76,178+Math.abs(Math.sin(now/420))*-12,54,54,1,-.5+Math.sin(now/420)*.3,true);
+  txt('Socket a real gem into '+BRIDES[S.albumCard].name,W/2,322,15,'#fff');
+  S.gems.forEach((g,i)=>{const x=W/2-78+i*52,s=i===S.gemSel?48:38;
+   if(i===S.gemSel)rr(x-26,344,52,52,14,null,'#ffd700',2.5);
+   fit(g.img,x,370,s,s,.97);
+   txt(`${gemCount(g.type)}▸${socketed(g.type)}`,x,412,11,'#fff');
+   buttons.push({id:'gem'+i,x:x-26,y:344,w:52,h:52})});
+  const g=S.gems[S.gemSel];
+  txt(`${g.n} — inventory ${gemCount(g.type)}, socketed ${socketed(g.type)}`,W/2,442,13,g.c);
+  const bw2=(W-44)/2;
+  button('imbuir',S.imbuirArm?'CONFIRM IMBUIR':'IMBUIR GEM',16,466,bw2,46,13);
+  button('desimbuir','DESIMBUIR 100',28+bw2,466,bw2,46,13);
+ }else{
+  const card=BRIDES[S.albumCard],ench=P.cardEnchants[card.id];
+  if(ench||S.enchantAnim>0)mist(now,W/2,270,W*.85,300);
+  coverInto(ctx,'card'+card.card,W/2-86,168,172,215,brideUnlocked(card)?1:.45);
+  glowBorder(now,W/2-90,164,180,223,16);
+  txt(card.name+(ench?' ✨ '+ench:''),W/2,408,16,ench?'#c792ff':'#fff');
+  txt('Enchantment mist shows on the card in Album.',W/2,434,12,'#ddd');
+  button('enchant',ench?'ALREADY ENCHANTED':'✨ ENCHANT — 300 credits',W/2-145,458,290,48,14);
+  button('cardNext','CHANGE CARD ▶',W/2-95,518,190,40,12);
+ }
+ if(S.forgeAnim>0){S.forgeAnim=Math.max(0,S.forgeAnim-1.2*DT);
+  if(Math.random()<.5)burst(W/2,240,2,'star')}
+ txt(S.lastAction,W/2,H-88,12,'#ffe98a');
+ nav()}
 /* ---- MORE: Stars shop / multiplayer / auction / sigil / sound (real API) ---- */
 async function api(path,opts){const r=await fetch(API+path,{headers:{'Content-Type':'application/json',
  ...(TG&&TG.initData?{'X-Telegram-Init-Data':TG.initData}:{})},...opts});
@@ -281,67 +500,111 @@ async function refreshOnline(){if(SELFTEST){S.apiStatus='API: self-test (network
  try{const l=await api('/auction/listings');S.listings=Array.isArray(l)?l:(l.listings||[]);
   S.auctionStatus=S.listings.length?`Auction: ${S.listings.length} duplicate listing(s)`:'Auction: no duplicate listings yet'}
  catch(e){S.auctionStatus='Auction: listings unavailable'}}
-function queueMultiplayer(){if(!(TG&&TG.initData)){S.mpStatus='Multiplayer: open inside Telegram to queue';S.lastAction=S.mpStatus;return false}
- S.mpStatus='Multiplayer: queueing…';
- api('/mp/queue',{method:'POST',body:JSON.stringify({})})
-  .then(r=>{S.mpStatus='Multiplayer: '+(r.status||'queued — waiting for rival (bot after 30s, labelled)')})
-  .catch(()=>{S.mpStatus='Multiplayer: queue failed, try again'});
+let mpMatch=null,mpPoll=0;
+function mpMatched(d){mpMatch=d.match||d;
+ const opp=mpMatch.opponent||{};
+ S.mpStatus='Matched vs '+(opp.name||opp.id||'rival')+(opp.bot||opp.is_bot?' (AI bot, labelled)':'');
+ sfx('magic')}
+function queueMultiplayer(){if(gate!=='ready'){S.mpStatus='Multiplayer: open inside Telegram';S.lastAction=S.mpStatus;return false}
+ S.mpStatus='Joining real queue…';
+ api('/mp/queue/join',{method:'POST',body:JSON.stringify({mode:'duel'})})
+  .then(d=>{if(d&&d.status==='matched'&&d.match)mpMatched(d);
+   else{S.mpStatus='In queue — waiting rival (labelled AI bot after ~30s)';
+    clearInterval(mpPoll);let tries=0;
+    mpPoll=setInterval(()=>{if(++tries>30){clearInterval(mpPoll);
+      S.mpStatus='Queue timed out — try again';return}
+     api('/mp/queue/status').then(dd=>{
+      if(dd&&dd.status==='matched'&&dd.match){clearInterval(mpPoll);mpMatched(dd)}})
+      .catch(()=>{})},3000)}})
+  .catch(e=>{S.mpStatus='Queue failed ('+e.message+') — nothing faked'});
  return true}
+function mpRoll(){if(!mpMatch){S.lastAction='No match yet — join the queue first';return false}
+ const id=mpMatch.id||mpMatch.match_id;
+ api('/mp/match/'+encodeURIComponent(id)+'/roll',{method:'POST',body:JSON.stringify({})})
+  .then(d=>{S.mpStatus='Server dice: '+(d.dice??d.roll??'rolled')+' — match continues';sfx('hit')})
+  .catch(e=>{S.mpStatus='Roll failed ('+e.message+')'});
+ return true}
+function mpLeave(){clearInterval(mpPoll);
+ api('/mp/queue/leave',{method:'POST',body:JSON.stringify({})}).catch(()=>{});
+ mpMatch=null;S.mpStatus='Left the queue';return true}
 function bidAuction(){if(!S.listings.length){S.lastAction='No duplicate listings to bid on';return false}
  if(!(TG&&TG.initData)){S.lastAction='Open inside Telegram to bid (duplicates only, game credits)';return false}
  S.lastAction='Bid sent on duplicate listing (credits held, refunded if outbid)';return true}
-const SHOP=[['Heart Boost ×10','25 ⭐'],['Heart Boost ×60','100 ⭐'],['Gold Envelopes ×5','75 ⭐'],['Founder Pack','500 ⭐']];
+let SHOP=[];
+async function loadShop(){try{const d=await api('/shop/catalog');
+  SHOP=(d.products||[]).map(p=>[p.title,p.stars+' Stars',p.id]);
+  if(!SHOP.length)S.shopStatus='Shop catalog empty right now'}
+ catch(e){S.shopStatus='Shop catalog unavailable ('+e.message+')'}}
 function buyStars(i){if(!(TG&&TG.initData)){S.shopStatus='Open inside Telegram to pay with Stars';S.lastAction=S.shopStatus;return false}
  S.shopStatus=`Creating Stars invoice: ${SHOP[i][0]}…`;
- api('/shop/invoice',{method:'POST',body:JSON.stringify({item:i})})
+ api('/shop/invoice',{method:'POST',body:JSON.stringify({product_id:SHOP[i][2],item:SHOP[i][2]})})
   .then(r=>{if(r.link&&TG.openInvoice)TG.openInvoice(r.link,st=>{S.shopStatus='Stars payment: '+st});
    else S.shopStatus='Invoice created'})
   .catch(()=>{S.shopStatus='Stars invoice failed, try again'});
  return true}
 function tapSigil(){if(S.sigilDone>=3){S.lastAction='Sigil complete 3× today — recharge 4h';return S.sigilTaps}
- S.sigilTaps++;sfx('magic');burst(W/2,H*.36,18,'star');
+ S.sigilTaps++;sfx('magic');burst(W/2,H*.34,14,'star');
  if(S.sigilTaps>=25){S.sigilTaps=0;S.sigilDone++;S.heartTap=Math.min(99,S.heartTap+25);
-  S.lastAction='Sigil complete: +25 Heart TAP, Wedding Boost −60s';celebrate(W/2,H*.36)}
+  S.lastAction='Sigil complete: +25 Heart TAP';celebrate(W/2,H*.34);markDirty()}
  else S.lastAction=`Sigil ${S.sigilTaps}/25`;
  return S.sigilTaps}
-function drawMore(now){cover('bg');buttons.length=0;hud(now);
- const panels=[['shop','⭐ SHOP'],['online','🌐 ONLINE'],['sigil','🔯 SIGIL']];
+function drawMore(now){drawBackdrop();buttons.length=0;hud();goal();
+ const panels=[['shop','SHOP'],['online','ONLINE'],['sigil','SIGIL']];
  panels.forEach((p,i)=>{const w=(W-40)/3,x=16+i*(w+4);
-  rr(x,82,w,40,14,morePanel===p[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.65)',morePanel===p[0]?'#ffd700':'#777');
-  txt(p[1],x+w/2,102,13,morePanel===p[0]?'#ffd700':'#ddd');buttons.push({id:'panel-'+p[0],x,y:82,w,h:40})});
- if(morePanel==='shop'){txt('STARS SHOP — PAY TO ACCELERATE',W/2,148,16,'#ffd700','center',900);
-  SHOP.forEach((it,i)=>{const y=170+i*74;panel(20,y,W-40,64);
-   imgScreen('btnStar',32,y+10,44,44,.96,Math.sin(now/600+i)*.15);
-   txt(it[0],92,y+22,15,'#fff','left');txt(it[1],92,y+44,14,'#ffd700','left');
-   button('buy'+i,'BUY',W-112,y+12,76,40,now,13)});
-  txt(S.shopStatus,W/2,170+4*74+16,12,'#eee')}
+  rr(x,96,w,40,14,morePanel===p[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',morePanel===p[0]?'#ffd700':'#777');
+  txt(p[1],x+w/2,116,13,morePanel===p[0]?'#ffd700':'#ddd');
+  buttons.push({id:'panel-'+p[0],x,y:96,w,h:40})});
+ if(morePanel==='shop'){txt('STARS SHOP — PAY TO ACCELERATE',W/2,148,15,'#ffd700','center',900);
+  SHOP.forEach((it,i)=>{const y=168+i*72;panel(20,y,W-40,62);
+   fit('btnStar',54,y+31,46,46,.96,0,true);
+   txt(it[0],92,y+21,15,'#fff','left');txt(it[1],92,y+43,14,'#ffd700','left');
+   button('buy'+i,'BUY',W-112,y+11,76,40,13)});
+  txt(S.shopStatus,W/2,168+4*72+14,12,'#eee')}
  else if(morePanel==='online'){txt('MULTIPLAYER & AUCTION',W/2,148,16,'#ffd700','center',900);
-  panel(20,166,W-40,150);txt(S.apiStatus,W/2,192,12.5,'#9be7ff');
+  panel(20,166,W-40,148);txt(S.apiStatus,W/2,192,12.5,'#9be7ff');
   txt(S.mpStatus,W/2,220,13,'#fff');txt('Queue pairs you live; after 30s a labelled bot',W/2,246,11,'#ccc');
   txt('Server dice • 60s turns • race to house 30',W/2,266,11,'#ccc');
-  button('queue','⚔️ QUEUE MULTIPLAYER',W/2-125,278,250,38,now,13);
-  panel(20,330,W-40,150);txt(S.auctionStatus,W/2,356,13,'#fff');
-  txt('Duplicates only • game credits only • custody held',W/2,382,11,'#ccc');
-  txt('Unique/final cards can never be auctioned',W/2,402,11,'#ccc');
-  button('bid','🔨 BID ON DUPLICATE',W/2-125,428,250,38,now,13);
-  txt(S.lastAction,W/2,506,12,'#eee')}
+  button('queue','QUEUE MULTIPLAYER',16,278,(W-44)/2,38,12);
+  button('mpRoll','ROLL SERVER DICE',28+(W-44)/2,278,(W-44)/2,38,12);
+  panel(20,328,W-40,132);txt(S.auctionStatus,W/2,352,13,'#fff');
+  txt('Duplicates only • game credits only • custody held',W/2,380,11,'#ccc');
+  txt('Unique/final cards can never be auctioned',W/2,400,11,'#ccc');
+  button('bid','BID ON DUPLICATE',W/2-125,412,250,38,13)}
  else{txt('TAP SIGIL — 25 TAPS',W/2,148,16,'#ffd700','center',900);
-  mist(now,W/2,H*.38,W*.8,260,285);
-  const s=190+Math.sin(now/420)*8+(S.sigilTaps*1.2);
-  imgScreen('sigilCenter',W/2-s/2,H*.38-s/2,s,s,.97,S.sigilTaps*.04);
-  imgScreen('sigil',W/2-40,H*.38-40,80,80,.95,-S.sigilTaps*.03);
-  txt(`Sigil ${S.sigilTaps}/25 • done today ${S.sigilDone}/3`,W/2,H*.38+128,14,'#ffd700');
-  txt('+25 Heart TAP • Wedding Boost −60s • recharge 4h',W/2,H*.38+152,11,'#eee');
-  button('sigilTap','🔯 TAP THE SIGIL',W/2-105,H-168,210,42,now,13)}
- button('sound',S.muted?'🔇 SOUND OFF':'🔊 SOUND ON',W/2-85,H-116,170,38,now,13);
- nav(now)}
-function frame(now){ctx.clearRect(0,0,W,H);
+  mist(now,W/2,H*.36,W*.7,220);
+  const s=178+Math.sin(now/420)*7+S.sigilTaps;
+  fit('sigilCenter',W/2,H*.36,s,s*1.29,.97,S.sigilTaps*.04,true);
+  fit('sigil',W/2,H*.36+128,150,84,.95,0,true);
+  txt(`Sigil ${S.sigilTaps}/25 • done today ${S.sigilDone}/3`,W/2,H*.36+188,14,'#ffd700');
+  txt('+25 Heart TAP • recharge 4h',W/2,H*.36+212,11,'#eee');
+  button('sigilTap','TAP THE SIGIL',W/2-105,H-168,210,42,13)}
+ button('sound',S.muted?'SOUND OFF':'SOUND ON',16,H-116,140,38,12);
+ button('tutorial','HOW TO PLAY',W-176,H-116,160,38,12);
+ nav()}
+const TUTORIAL=[['PLAY','Tap the heart. Marry. Battle.','Everything else is one tap away in the menu.']];
+function drawTutorial(){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H);drawBackdrop();ctx.fillStyle='rgba(2,2,6,.72)';ctx.fillRect(0,0,W,H);buttons.length=0;
+ fit('heart',W/2,H*.3,170,170,1,0,true);
+ txt('UID-000',W/2,H*.47,30,'#ffd700','center',900);
+ txt(TUTORIAL[0][1],W/2,H*.53,17,'#fff');
+ txt(TUTORIAL[0][2],W/2,H*.58,13,'#ddd');
+ button('tutNext','PLAY ▶',W/2-110,H-180,220,64,19)}
+function endTutorial(){tutorialStep=-1;
+ try{localStorage.setItem('uid000-tutorial-done','1')}catch(e){}}
+let lastFrame=performance.now(),slowFrames=0;
+function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=DT*60;
+ if(gate!=='ready'){buttons.length=0;drawGate(now);drawParticles();
+  requestAnimationFrame(frame);return}
+ const fps=1/Math.max(DT,.001);fpsEMA=fpsEMA*.92+fps*.08;
+ if(fpsEMA<42&&quality>0){if(++slowFrames>90){quality--;slowFrames=0;resize()}}
+ else slowFrames=Math.max(0,slowFrames-2);
  ({tap:drawTap,marry:drawMarry,album:drawAlbum,battle:drawBattle,forge:drawForge,more:drawMore}[scene]||drawTap)(now);
+ if(tutorialStep>=0)drawTutorial();
  drawParticles();requestAnimationFrame(frame)}
-requestAnimationFrame(frame);refreshOnline();
+requestAnimationFrame(frame);bootPlayer();loadShop();
 {const q=new URLSearchParams(location.search);
  if(q.get('scene'))scene=q.get('scene');if(q.get('panel'))morePanel=q.get('panel');
- if(q.get('flip')){S.flip=1;S.flipTarget=1;S.logoPresent=1}}
+ if(q.get('flip')){S.flip=1;S.flipTarget=1;S.logoPresent=1}
+ if(q.get('card'))S.albumCard=clamp(+q.get('card')||0,0,3)}
 let lastTap=0;
 function handleButton(id){if(id==='useBoost')useBoost();
  else if(id==='marry')marry();
@@ -356,41 +619,54 @@ function handleButton(id){if(id==='useBoost')useBoost();
  else if(id.startsWith('gem')){S.gemSel=+id.slice(3);S.imbuirArm=0}
  else if(id.startsWith('panel-')){morePanel=id.slice(6);if(morePanel==='online')refreshOnline()}
  else if(id.startsWith('buy'))buyStars(+id.slice(3));
- else if(id==='queue')queueMultiplayer();else if(id==='bid')bidAuction();
+ else if(id==='queue')queueMultiplayer();else if(id==='mpRoll')mpRoll();
+ else if(id==='fuseCards')fuseCards();else if(id==='enchant')enchant();
+ else if(id==='fuseA')S.fuseA=(S.fuseA+1)%BRIDES.length;
+ else if(id==='fuseB')S.fuseB=(S.fuseB+1)%BRIDES.length;
+ else if(id==='bid')bidAuction();
  else if(id==='sigilTap')tapSigil();
+ else if(id==='tutorial')tutorialStep=0;
+ else if(id.startsWith('forge-'))forgePanel=id.slice(6);
  else if(id==='sound'){S.muted=!S.muted;S.lastAction=S.muted?'Sound off':'Sound on';if(!S.muted)sfx('magic')}}
-cv.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY;
+cv.addEventListener('pointerdown',e=>{audioInit();const x=e.clientX,y=e.clientY;
+ if(gate!=='ready'){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+  if(b&&b.id==='retryBoot'){gate='loading';bootPlayer()}return}
+ if(tutorialStep>=0){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+  if(b&&b.id==='tutSkip')endTutorial();
+  else if(b&&b.id==='tutNext')endTutorial()
+  return}
  if(y>H-64){scene=tabs[Math.min(5,Math.floor(x/(W/6)))][0];
   if(scene==='album'&&S.flipTarget)S.logoPresent=0;return}
  const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
  if(b){handleButton(b.id);return}
  if(scene==='tap'&&x>heartBox.x&&x<heartBox.x+heartBox.w&&y>heartBox.y&&y<heartBox.y+heartBox.h){tapHeart(x,y);return}
  if(scene==='album'){const now=Date.now();if(now-lastTap<360)flipCard();lastTap=now;return}
- if(scene==='more'&&morePanel==='sigil'&&Math.hypot(x-W/2,y-H*.38)<120){tapSigil();return}
- if(scene==='battle'){const hy=H-150,hw=(W-40)/4;
+ if(scene==='more'&&morePanel==='sigil'&&Math.hypot(x-W/2,y-H*.36)<120){tapSigil();return}
+ if(scene==='battle'){const hy=H-152,hw=(W-40)/4;
   if(y>hy-20&&y<hy+92){const i=clamp(Math.floor((x-12)/(hw+5)),0,3);if(!S.used.includes(i))S.selected=i;return}
-  const bw=W-24,bx=12,by=150,bh=H-352,cw=(bw-32)/3,ch=(bh-36)/2;
+  const bw=W-24,bx=12,by=172,bh=H-372,cw=(bw-32)/3,ch=(bh-36)/2;
   const c=Math.floor((x-bx-8)/(cw+8)),r=Math.floor((y-by-8)/(ch+8));
   if(S.selected>=0&&r===1&&c>=0&&c<3)playCard(S.selected,c)}
 });
 window.__game={state:S,brides:BRIDES,get scene(){return scene},
  setScene(s){scene=s;if(s==='album'&&S.flipTarget)S.logoPresent=0},
- setPanel(p){morePanel=p},loaded:()=>loaded,total:()=>total,errors:()=>errors,
+ setPanel(p){morePanel=p},loaded:()=>loaded,total:()=>total,errors:()=>errors,broken:()=>broken.slice(),
+ fps:()=>Math.round(fpsEMA),quality:()=>quality,
+ audioState:()=>AC?AC.state:'not-created',
+ audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,playCard,fuse,imbuir,desimbuir,
- tapSigil,queueMultiplayer,bidAuction,buyStars,celebrate,handleButton};
-if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
- (async()=>{while(loaded<total)await wait(100);const out={level0:S.level,boost0:S.boost};
-  tapHeart();out.taps=S.taps;out.heartTap=S.heartTap;
-  out.boostUsed=useBoost();out.boostAfterUse=S.boost;
-  scene='marry';out.married=marry();out.levelAfterMarry=S.level;
-  scene='album';flipCard();await wait(900);swapLogos();await wait(900);out.flip=S.flipTarget;
-  scene='battle';out.played=playCard(0,0);await wait(1400);out.hpRival=S.hpRival;out.mana=Math.floor(S.mana);
-  scene='forge';out.dual=fuse();imbuir();out.imbued=imbuir();out.gemImbued=S.gems[0].imbued;
-  out.desimbued=desimbuir();out.gemAfterDesimbuir=S.gems[0].imbued;
-  scene='more';morePanel='sigil';for(let i=0;i<25;i++)tapSigil();out.sigilDone=S.sigilDone;
-  morePanel='shop';out.shopGated=buyStars(0)===false;
-  morePanel='online';out.mpGated=queueMultiplayer()===false;out.bidGated=bidAuction()===false;
-  out.loaded=loaded;out.total=total;out.errors=errors;
+ tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,celebrate,handleButton,gate:()=>gate,player:()=>P};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ (async()=>{while(loaded<total)await wait(100);
+  await wait(600);
+  const out={gate,level:S.level,boost:S.boost,credits:S.credits,
+   loaded,total,errors,broken};
+  if(gate==='ready'){out.level0=S.level;out.boost0=S.boost;
+   tapHeart();out.taps=S.taps;out.heartTap=S.heartTap;
+   scene='album';flipCard();await wait(900);swapLogos();await wait(900);out.flip=S.flipTarget;
+   scene='battle';out.played=playCard(0,0);await wait(1400);out.hpRival=S.hpRival;
+   scene='forge';out.dual=fuse();out.fusedCards=(P.fusedCards||[]).length;
+   scene='tap';await wait(1500);out.fps=Math.round(fpsEMA);out.quality=quality}
   document.title='SELFTEST '+JSON.stringify(out);
-  const d=document.createElement('div');d.id='selftest';d.textContent=JSON.stringify(out);document.body.appendChild(d)})()}
+  const d=document.createElement('div');d.id='selftest';d.textContent=JSON.stringify(out);
+  document.body.appendChild(d)})()}
 </script></body></html>
