@@ -536,10 +536,37 @@ function drawZoom(now){if(!zoom)return;
  ctx.save();ctx.fillStyle='rgba(2,1,8,.985)';ctx.fillRect(0,0,W,H);ctx.restore();
  const bride=zoom.type==='bride'?BRIDES[zoom.idx]:null;
  const cat=zoom.type==='catalog'?CATALOG.find(c=>c.id===zoom.id):null;
- if(zoom.full){ /* tela cheia: foto inteira, sem crop, sem moldura por cima */
-  if(bride)containInto(ctx,'card'+bride.card,6,70,W-12,H-190);
-  else if(cat)containImg(ctx,catImg(cat),6,70,W-12,H-190);
-  txt((bride?bride.name:cat?cat.name:'')+' — FULLSCREEN (whole photo)',W/2,42,16,'#ffd700','center',900);
+ if(zoom.full){ /* 3 cliques = STATUS em tela cheia: foto inteira + ficha */
+  const nm=bride?bride.name:cat?cat.name:'';
+  txt(nm+' — STATUS',W/2,34,18,'#ffd700','center',900);
+  if(bride)containInto(ctx,'card'+bride.card,6,52,W-12,H*.52);
+  else if(cat)containImg(ctx,catImg(cat),6,52,W-12,H*.52);
+  const py=52+H*.52+8,ph=H-180-py;
+  rr(14,py,W-28,ph,16,'rgba(6,5,16,.96)','#d4af37');
+  const lines=[];
+  if(bride){const lv=brideLv(bride),g=gradeOf(lv),slots=cardSlots(bride.id);
+   const gemN=slots.filter(Boolean).length,ench=P.cardEnchants[bride.id];
+   const fused=(P.fusedCards||[]).filter(f=>f.a===bride.id||f.b===bride.id)
+    .map(f=>{const o=BRIDES.find(b=>b.id===(f.a===bride.id?f.b:f.a));return o?o.name:''}).filter(Boolean);
+   lines.push(brideUnlocked(bride)?'OWNED — married':'LOCKED — marry to unlock ('+bride.cost+' credits)');
+   lines.push('Level LV '+lv+' • Grade '+g[0]+' '+g[1]+'  (next: LV '+(lv+1)+' costs '+Math.max(1,lv)+' Boost, you have '+S.boost+')');
+   lines.push('Battle damage: base + LV '+lv+' + gems '+(gemN*2)+' + enchant '+(ench?3:0)+' = +'+(lv+gemN*2+(ench?3:0)));
+   lines.push('Gem slots: '+gemN+'/5'+(gemN?' ('+slots.filter(Boolean).map(t=>gemTypeOf(t)).join(', ')+')':' — forge gems in FORGE → GEMS'));
+   lines.push('Enchant: '+(ench?ench+' (+3 damage)':'none — FORGE → ENCHANT'));
+   lines.push('Fused with: '+(fused.length?fused.join(', '):'none — FORGE → FUSION'));
+   lines.push('Player LV '+S.level+' • Boost '+S.boost+' • Credits '+Math.floor(S.credits).toLocaleString());
+  }else if(cat){const owned=P.unlocked.includes(cat.id)||(cat.cat==='MAX'&&P.unlocked.includes(cat.id.replace('-max','')));
+   const lv=Math.floor(Number(P.cardLevels[cat.id]||P.cardLevels[cat.id.replace('-max','')])||0),g=gradeOf(Math.max(1,lv));
+   lines.push(owned?'OWNED':'LOCKED — visible in catalog');
+   lines.push('Universe: '+cat.world+' • Category: '+cat.cat);
+   lines.push(lv?'Level LV '+lv+' • Grade '+g[0]+' '+g[1]:'Level LV 1 on unlock • Grade C Básica');
+   lines.push(cat.cat==='MAX'?'MAX GRADE — marry the base card to unlock':'Unlock cost: '+cat.cost+' credits (you have '+Math.floor(S.credits).toLocaleString()+')');
+   lines.push('Gem slots: 0/5 shown • each gem +2 battle damage');
+   lines.push('Player LV '+S.level+' • Boost '+S.boost);
+  }
+  lines.forEach((ln,i)=>{let fs=13;ctx.font=`800 ${fs}px system-ui,sans-serif`;
+   while(fs>9.5&&ctx.measureText(ln).width>W-52){fs-=.5;ctx.font=`800 ${fs}px system-ui,sans-serif`}
+   txt(ln,W/2,py+22+i*((ph-36)/Math.max(1,lines.length)),fs,i===0?(ln.startsWith('LOCKED')?'#ff9ec4':'#7dffb0'):'#fff','center',800)});
  }else{
   const h=Math.min(H-250,560),w=h*.5625,cx=W/2,cy=78+h/2;
   mist(now,cx,cy,w*1.2,h*.85);
@@ -553,10 +580,10 @@ function drawZoom(now){if(!zoom)return;
   ctx.restore();
   txt(S.flipTarget?'BACK — approved logos + couple seal':'FRONT — grade frame + whole photo',
    W/2,52,14,'#ffd700','center',900)}
- txt('2 taps = flip front/back  •  3 taps = fullscreen',W/2,H-128,13,'#ffe98a','center',900);
+ txt('1 tap BIG  •  2 taps BACK enlarged  •  3 taps STATUS fullscreen',W/2,H-128,12.5,'#ffe98a','center',900);
  const bw=(W-52)/3;
  button('zoomFlip','⟲ FLIP (2 taps)',16,H-116,bw,44,11);
- button('zoomFull',zoom.full?'EXIT FULL':'⛶ FULL (3 taps)',20+bw,H-116,bw,44,11);
+ button('zoomFull',zoom.full?'EXIT STATUS':'⛶ STATUS (3 taps)',20+bw,H-116,bw,44,11);
  button('zoomClose','CLOSE ✕',24+2*bw,H-116,bw,44,12);
  if(bride)button('zoomGo',brideUnlocked(bride)?'OPEN IN ALBUM ▶':'MARRY HER ▶',
   W/2-110,H-172,220,40,12)}
@@ -1145,12 +1172,18 @@ function enchant(){const card=BRIDES[S.albumCard];
  S.enchantAnim=2;S.forgeAnim=1;sfx('boost');S.flash=.55;celebrate(W/2,H*.3);
  shockwave(W/2,275,'#c792ff',250,6);burst(W/2,275,42,'spark','#c792ff');markDirty();
  S.lastAction=`✨ ${card.name} enchanted (${P.cardEnchants[card.id]}) — mist in Album`;return true}
-function drawForge(now){drawBackdrop();
- /* Forja da gema selecionada como cenario (modelo aprovado por gema:
-    obsidiana/safira/rubi/esmeralda/ametista), mecanica real por cima.
-    Enchant = forge-hero (bigorna acesa). Nunca icone minusculo. */
- const fbg=forgePanel==='gems'?FORGE_BG[S.gems[S.gemSel].type]:forgePanel==='enchant'?'forge-hero':null;
- if(fbg){coverInto(ctx,'x-'+fbg,0,84,W,H-148,.3);ctx.save();ctx.fillStyle='rgba(4,2,12,.86)';ctx.fillRect(0,84,W,H-148);ctx.restore()}
+function drawForge(now){
+ /* AS 5 FORJAS APROVADAS (ametista/obsidiana/safira/rubi/esmeralda)
+    sao a TELA da forja: imagem inteira em tela cheia, visivel, trocando
+    pela gema selecionada em TODOS os paineis. Mecanica real por cima,
+    veu leve so para leitura — nunca apagar a imagem aprovada. */
+ const fbg=FORGE_BG[S.gems[S.gemSel].type];
+ ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H);
+ coverInto(ctx,'x-'+fbg,0,0,W,H,1);
+ ctx.save();const vg=ctx.createLinearGradient(0,0,0,H);
+ vg.addColorStop(0,'rgba(4,2,12,.38)');vg.addColorStop(.35,'rgba(4,2,12,.10)');
+ vg.addColorStop(.75,'rgba(4,2,12,.28)');vg.addColorStop(1,'rgba(4,2,12,.62)');
+ ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);ctx.restore()
  buttons.length=0;hud();goal();
  const panels=[['fusion','1 FUSION'],['gems','2 GEMS'],['enchant','3 ENCHANT']];
  panels.forEach((pn,i)=>{const w=(W-40)/3,x=16+i*(w+4);
@@ -1164,31 +1197,32 @@ function drawForge(now){drawBackdrop();
   enchant:'ANVIL RITUAL: enchant the card — +3 battle damage + mist'};
  let pfs=12.5;ctx.font=`900 ${pfs}px system-ui,sans-serif`;
  while(pfs>9&&ctx.measureText(PURPOSE[forgePanel]).width>W-28)pfs-=.5;
- txt(PURPOSE[forgePanel],W/2,150,pfs,'#ffe98a','center',900);
+ rr(12,138,W-24,26,13,'rgba(4,2,12,.72)','#d4af37');txt(PURPOSE[forgePanel],W/2,151,pfs,'#ffe98a','center',900);
  if(forgePanel==='fusion'){
   const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
   const merge=S.forgeAnim>0?Math.sin(clamp(S.forgeAnim,0,1)*Math.PI)*26:0;
-  drawCompleteCard(A,92+merge,250,164,214,now,brideUnlocked(A)?1:.45,true);
-  drawCompleteCard(B,W-92-merge,250,164,214,now,brideUnlocked(B)?1:.45,true);
-  drawHalo(W/2,248,58,now,'199,146,255');
-  xfit(COMBO_SIGILS[(SUITS.findIndex(x=>x[0]===S.suits[0])*4+SUITS.findIndex(x=>x[0]===S.suits[1]))%COMBO_SIGILS.length],W/2,248,120,120,.55,0,true);
-  fit(dragonKey(),W/2,248,86+Math.sin(now/360)*7,64+Math.sin(now/360)*5,.98,
+  drawCompleteCard(A,92+merge,272,164,214,now,brideUnlocked(A)?1:.45,true);
+  drawCompleteCard(B,W-92-merge,272,164,214,now,brideUnlocked(B)?1:.45,true);
+  drawHalo(W/2,270,58,now,'199,146,255');
+  xfit(COMBO_SIGILS[(SUITS.findIndex(x=>x[0]===S.suits[0])*4+SUITS.findIndex(x=>x[0]===S.suits[1]))%COMBO_SIGILS.length],W/2,270,120,120,.55,0,true);
+  fit(dragonKey(),W/2,270,86+Math.sin(now/360)*7,64+Math.sin(now/360)*5,.98,
    reduced?0:Math.sin(now/1100)*.1,true);
-  txt('+',W/2,298,26+Math.sin(now/300)*3,'#ffd700','center',900);
+  txt('+',W/2,320,26+Math.sin(now/300)*3,'#ffd700','center',900);
   
   const bw3=(W-44)/3;
-  button('fuseA','CHANGE A',16,356,bw3,42,12);
-  button('fuseCards','FUSE CARDS',22+bw3,356,bw3,42,12);
-  button('fuseB','CHANGE B',28+2*bw3,356,bw3,42,12);
+  button('fuseA','CHANGE A',16,386,bw3,42,12);
+  button('fuseCards','FUSE CARDS',22+bw3,386,bw3,42,12);
+  button('fuseB','CHANGE B',28+2*bw3,386,bw3,42,12);
+  rr(10,434,W-20,138,16,'rgba(4,2,12,.78)','#d4af37');
   const bw4=(W-52)/4;
   SUITS.forEach((su,i)=>{const x=16+i*(bw4+4),sel=S.suits.includes(su[0]);
-   rr(x,414,bw4,50,12,sel?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',sel?'#ffd700':'#777');
-   fit(su[2],x+bw4/2,431,28,28,1,0,true);txt(su[1],x+bw4/2,454,11,sel?'#ffd700':'#ddd');
-   buttons.push({id:'suit'+i,x,y:414,w:bw4,h:50})});
-  const dk=dualKey();if(dk)fit(dk,W/2-150,492,54,40,.98,0,true);fit(dragonKey(),W/2+150,492,54,40,.98,0,true);txt(`Dual suit ${S.dualName} (+${S.dualPower} battle) • Fused ${(P.fusedCards||[]).length}`,W/2,492,12,'#ffd700');
+   rr(x,442,bw4,50,12,sel?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',sel?'#ffd700':'#777');
+   fit(su[2],x+bw4/2,459,28,28,1,0,true);txt(su[1],x+bw4/2,482,11,sel?'#ffd700':'#ddd');
+   buttons.push({id:'suit'+i,x,y:442,w:bw4,h:50})});
+  const dk=dualKey();if(dk)fit(dk,W/2-150,516,54,40,.98,0,true);fit(dragonKey(),W/2+150,516,54,40,.98,0,true);txt(`Dual suit ${S.dualName} (+${S.dualPower} battle) • Fused ${(P.fusedCards||[]).length}`,W/2,516,12,'#ffd700');
   const fusedNames=(P.fusedCards||[]).map(c=>{const a=BRIDES.find(b=>b.id===c.a),b=BRIDES.find(b=>b.id===c.b);return (a?a.name:c.a)+' × '+(b?b.name:c.b)});
-  txt(fusedNames.length?'Your fused cards: '+fusedNames.join(' • '):'No fused card yet — pick A and B, tap FUSE CARDS',W/2,522,11.5,'#c792ff');
-  txt('Fused pair shows on the card back (ALBUM → SEE BACK).',W/2,544,11,'#ddd');
+  txt(fusedNames.length?'Your fused cards: '+fusedNames.join(' • '):'No fused card yet — pick A and B, tap FUSE CARDS',W/2,542,11.5,'#c792ff');
+  txt('Fused pair shows on the card back (ALBUM → SEE BACK).',W/2,560,11,'#ddd');
  }else if(forgePanel==='gems'){
   /* Bigorna = bancada de trabalho: a carta descansa sobre ela e o
      martelo bate nela ao imbuir. Finalidade escrita na tela. */
@@ -1197,7 +1231,7 @@ function drawForge(now){drawBackdrop();
   const strike=S.forgeAnim>0?Math.sin(clamp(S.forgeAnim,0,1)*Math.PI):0;
   fit('hammer',W/2+118,316-strike*26+Math.sin(now/420)*5,58,58,1,-.55+strike*.75,true);
   if(!reduced&&(strike>.85||Math.sin(now/420)>.97)&&Math.random()<.7)sparkle(W/2+88,334,8,'#ffb347');
-  txt('⚒ ANVIL — tap an empty + slot: the gem is forged into the card',W/2,420,12,'#ffe98a','center',900);
+  rr(10,406,W-20,208,16,'rgba(4,2,12,.72)','#d4af37');txt('⚒ ANVIL — tap an empty + slot: the gem is forged into the card',W/2,420,12,'#ffe98a','center',900);
   const slotW=Math.min(150,196*.5625);
   for(let i=0;i<5;i++){const gx=W/2-slotW*.32+i*slotW*.16;
    buttons.push({id:'slot'+i,x:gx-16,y:256+196*.185-16,w:32,h:32})}
@@ -1225,14 +1259,23 @@ function drawForge(now){drawBackdrop();
     drawHalo(W/2,275,120,now,'199,146,255')}}
   xfit('anvil-'+S.gems[S.gemSel].type+'-'+S.anvilVar,W/2,414,190,136,.95,0,true);
   drawCompleteCard(card,W/2,282,190,280,now,brideUnlocked(card)?1:.45,true);
-  txt(card.name+(ench?' ✨ '+ench:''),W/2,478,16,ench?'#c792ff':'#fff');
+  rr(10,462,W-20,168,16,'rgba(4,2,12,.72)','#d4af37');txt(card.name+(ench?' ✨ '+ench:''),W/2,478,16,ench?'#c792ff':'#fff');
   txt(ench?'Enchanted: +3 battle damage, mist on the card.':'Ritual on the anvil: +3 battle damage + enchantment mist.',W/2,502,12,'#ddd');
   button('enchant',ench?'ALREADY ENCHANTED':'✨ ENCHANT ON ANVIL — 300',W/2-145,522,290,48,13);
   button('cardNext','CHANGE CARD ▶',W/2-95,582,190,40,12);
  }
  if(S.forgeAnim>0){S.forgeAnim=Math.max(0,S.forgeAnim-1.2*DT);
   if(Math.random()<.5)burst(W/2,240,2,'star')}
- txt(S.lastAction,W/2,H-88,12,'#ffe98a');
+ /* Seletor das 5 telas de forja aprovadas: tocar troca a tela inteira */
+ const FORGE_NAMES={obsidian:'OBSIDIAN',sapphire:'SAPPHIRE',ruby:'RUBY',emerald:'EMERALD',amethyst:'AMETHYST'};
+ rr(10,H-196,W-20,104,16,'rgba(4,2,12,.78)','#d4af37');
+ txt('FORGE SCREEN — tap to change: '+FORGE_NAMES[S.gems[S.gemSel].type],W/2,H-184,11.5,S.gems[S.gemSel].c,'center',900);
+ S.gems.forEach((g,i)=>{const tw=(W-44)/5,x=16+i*(tw+3),y=H-172;
+  coverInto(ctx,'x-'+FORGE_BG[g.type],x,y,tw,58,1);
+  rr(x,y,tw,58,8,null,i===S.gemSel?'#ffd700':'rgba(255,255,255,.35)',i===S.gemSel?3:1.5);
+  txt(FORGE_NAMES[g.type],x+tw/2,y+68,8.5,i===S.gemSel?'#ffd700':'#ddd','center',900);
+  buttons.push({id:'gem'+i,x,y,w:tw,h:76})});
+ txt(S.lastAction,W/2,H-80,12,'#ffe98a');
  nav()}
 /* ---- MORE: Stars shop / multiplayer / auction / sigil / sound (real API) ---- */
 async function api(path,opts){const r=await fetch(API+path,{headers:{'Content-Type':'application/json',
@@ -1384,18 +1427,21 @@ function drawInventory(now){if(!invOpen)return;
  rr(x,y,pw,ph,18,'rgba(6,5,16,.98)','#d4af37');glowBorder(now,x,y,pw,ph,18);
  const owned=CATALOG.filter(c=>P.unlocked.includes(c.id)||P.unlocked.includes(c.id.replace('-max',''))).length;
  txt('📚 CARD CATALOG — ALL CATEGORIES',W/2,y+24,16,'#ffd700','center',900);
- txt(`Owned ${owned}/${CATALOG.length} • locked visible • tap a card = BIG • 2 taps flip • 3 taps fullscreen`,W/2,y+46,10.5,'#ffe98a');
- const cats=['ALL','WEDDINGS','SERIES','MOVIES','GAMES','MAX'];
- cats.forEach((c,i)=>{const cw=(pw-24)/cats.length,bx=x+12+i*cw;
-  if(catSel===c)rr(bx+1,y+58,cw-2,34,10,'rgba(212,175,55,.5)','#ffd700');
-  else rr(bx+1,y+58,cw-2,34,10,'rgba(0,0,0,.65)','#665522');
-  txt(c,bx+cw/2,y+75,c.length>7?8.5:10,catSel===c?'#fff':'#ddd','center',900);
-  buttons.push({id:'cat-'+c,x:bx,y:y+58,w:cw,h:34})});
- const list=CATALOG.filter(c=>catSel==='ALL'||c.cat===catSel);
+ txt(`Owned ${owned}/${CATALOG.length} • locked visible • 1 tap BIG • 2 taps BACK • 3 taps STATUS`,W/2,y+46,10.5,'#ffe98a');
+ const cats=['ALL','WEDDINGS','SERIES','MOVIES','MARVEL','STREET','GAMES','MAX'];
+ const catMatch=c=>catSel==='ALL'?true:catSel==='MARVEL'?(c.world||'').includes('Marvel')
+  :catSel==='STREET'?(c.world||'').includes('Street Fighter'):c.cat===catSel;
+ cats.forEach((c,i)=>{const cw=(pw-24)/4,bx=x+12+(i%4)*cw,by=y+56+Math.floor(i/4)*36;
+  const label=c==='STREET'?'STREET FIGHTER':c;
+  if(catSel===c)rr(bx+1,by,cw-2,32,10,'rgba(212,175,55,.5)','#ffd700');
+  else rr(bx+1,by,cw-2,32,10,'rgba(0,0,0,.65)','#665522');
+  txt(label,bx+cw/2,by+16,label.length>9?8.5:10.5,catSel===c?'#fff':'#ddd','center',900);
+  buttons.push({id:'cat-'+c,x:bx,y:by,w:cw,h:32})});
+ const list=CATALOG.filter(catMatch);
  const per=4,pages=Math.max(1,Math.ceil(list.length/per));catPage=clamp(catPage,0,pages-1);
  list.slice(catPage*per,catPage*per+per).forEach((c,i)=>{
-  const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2,ch=248;
-  const cx=x+14+cw/2+col*(cw+8),cy=y+100+ch/2+row*(ch+8);
+  const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2,ch=224;
+  const cx=x+14+cw/2+col*(cw+8),cy=y+132+ch/2+row*(ch+8);
   const isOwned=P.unlocked.includes(c.id)||(c.cat==='MAX'&&P.unlocked.includes(c.id.replace('-max','')));
   const lv=Math.floor(Number(P.cardLevels[c.id]||P.cardLevels[c.id.replace('-max','')])||0);
   const gi=gradeIdx(Math.max(1,lv)),cardW=ch*.5625;
@@ -1413,7 +1459,7 @@ function drawInventory(now){if(!invOpen)return;
   txt(nm,cx,cy+ch*.315,13,'#ffd700','center',900);
   txt(isOwned?`OWNED${lv?' • LV '+lv:''}`:(c.cat==='MAX'?'marry base card':c.cost+' credits'),cx,cy+ch*.395,11,isOwned?'#7dffb0':'#ff9ec4');
   buttons.push({id:'catCard-'+c.id,x:cx-cw/2,y:cy-ch/2,w:cw,h:ch})});
- const gy=y+100+2*256+6;
+ const gy=y+132+2*232+8;
  txt(catDetail?catDetail:`${catSel}: ${list.length} cards • page ${catPage+1}/${pages}`,W/2,gy,11,'#9be7ff');
  const fusedNames=(P.fusedCards||[]).map(c=>{const a=BRIDES.find(b=>b.id===c.a),b=BRIDES.find(b=>b.id===c.b);return (a?a.name:c.a)+' × '+(b?b.name:c.b)});
  txt(`Boost ${S.boost} • gems ${S.gems.map(gm=>gm.n+' '+gemCount(gm.type)).join(' • ')}`,W/2,gy+20,9.5,'#ffe98a');
@@ -1430,6 +1476,7 @@ function drawHelpButton(now){const x=W-50,y=74,r=19;
 function endTutorial(){tutorialStep=-1;helpOpen=false;helpSeen=true;
  try{localStorage.setItem('uid000-tutorial-done','1')}catch(e){}}
 let lastFrame=performance.now(),slowFrames=0;
+let zoomChain={key:'',n:0,until:0};
 function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=DT*60;
  if(gate!=='ready'){buttons.length=0;drawGate(now);drawParticles();
   requestAnimationFrame(frame);return}
@@ -1508,6 +1555,7 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='u
  else if(id==='catNext'){catPage++;sfx('tap')}
  else if(id.startsWith('catCard-')){const c=CATALOG.find(z=>z.id===id.slice(8));
   if(c){const bi=BRIDES.findIndex(b=>b.id===c.id);
+   zoomChain={key:c.id,n:1,until:performance.now()+3000}; /* clique 1 = ampliado */
    S.flip=0;S.flipTarget=0;S.flipT=1;
    if(bi>=0){S.albumCard=bi;S.brideIdx=bi;zoom={type:'bride',idx:bi,full:false}}
    else zoom={type:'catalog',id:c.id,full:false};
@@ -1525,7 +1573,11 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
   if(b&&b.id==='helpClose')endTutorial();return}
  if(zoom){const b=[...buttons].reverse().find(b=>b.id.startsWith('zoom')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(b){handleButton(b.id);return}
-  if(y<H-180)registerCardTap('zoom',S.flipTarget&&y>H*.72?'logos':'');
+  if(y<H-180){const nowMs=performance.now(),zk=zoom.type==='catalog'?zoom.id:(BRIDES[zoom.idx]||{}).id;
+   if(zoomChain.key===zk&&nowMs<zoomChain.until){zoomChain.n++;zoomChain.until=nowMs+3000;
+    if(zoomChain.n===2){zoom.full=false;if(!S.flipTarget)flipCard()} /* clique 2 = verso ampliado */
+    else if(zoomChain.n>=3){zoom.full=true;zoomChain={key:'',n:0,until:0};sfx('magic')} /* clique 3 = status tela cheia */
+   }else registerCardTap('zoom',S.flipTarget&&y>H*.72?'logos':'')}
   return}
  if(invOpen){const b=[...buttons].reverse().find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(b)handleButton(b.id);return}
@@ -1559,7 +1611,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,celebrate,handleButton,gate:()=>gate,player:()=>P};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,celebrate,handleButton,gate:()=>gate,player:()=>P};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
