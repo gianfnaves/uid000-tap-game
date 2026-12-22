@@ -1,0 +1,31 @@
+name: Descompactar pacote
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar e descompactar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download pacote-22dez --pattern 'uid000-pages-independente-22dez.zip' --dir /tmp/pkg
+          mkdir -p /tmp/extract
+          unzip -q -o /tmp/pkg/uid000-pages-independente-22dez.zip -d /tmp/extract
+          find /tmp/extract -maxdepth 2 | head -n 100
+          if [ ! -f /tmp/extract/index.html ]; then
+            top=$(find /tmp/extract -mindepth 2 -maxdepth 3 -name index.html | head -n 1)
+            if [ -n "$top" ]; then src=$(dirname "$top"); else src=/tmp/extract; fi
+          else
+            src=/tmp/extract
+          fi
+          echo "Fonte: $src"
+          cp -a "$src"/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Descompactar pacote independente na raiz" || echo "Sem mudancas"
+          git push
