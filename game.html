@@ -26,16 +26,16 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const API='https://gianfnaves-uid000-game-api.hf.space';
 const TG=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 const SELFTEST=new URLSearchParams(location.search).has('selftest');
-let W=0,H=0,DPR=1,scene='tap',morePanel='online',forgePanel='fusion',DT=1/60,STEP=1;
-let tutorialStep=-1;
-try{if(!localStorage.getItem('uid000-tutorial-done'))tutorialStep=0}catch(e){tutorialStep=0}
+let W=0,H=0,DPR=1,scene='tap',morePanel='shop',forgePanel='fusion',DT=1/60,STEP=1;
+let tutorialStep=-1,helpOpen=false,helpSeen=false;
+try{helpSeen=!!localStorage.getItem('uid000-tutorial-done')}catch(e){}
 const GOALS={tap:'Tap the heart. Earn credits and Heart TAP.',
  marry:'Choose a bride. Marry to unlock her card.',
  album:'Your cards. Flip to see the duplo back.',
  battle:'Pick a card, then tap YOUR AREA. Or queue multiplayer.',
  forge:'One job at a time: fuse, socket gems, or enchant.',
- more:'Real multiplayer, auction, shop and sigil.'};
-function goal(){txt(GOALS[scene]||'',W/2,80,12.5,'#ffe98a')}
+ more:'Stars shop, multiplayer, auction and sigil.'};
+function goal(){let fs=12.5;ctx.font=`800 ${fs}px system-ui,sans-serif`;while(fs>9&&ctx.measureText(GOALS[scene]||'').width>W-110)fs-=.5;txt(GOALS[scene]||'',(W-52)/2,80,fs,'#ffe98a')}
 let fpsEMA=60,quality=2; /* 2 full, 1 reduced DPR, 0 minimal effects */
 /* Real universe ids/costs from the production game. unlocked/lv are derived
    from the server state only — never seeded. */
@@ -129,7 +129,7 @@ function keyBlack(k,i){if(KEYED[k])return KEYED[k];const c=document.createElemen
  c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);
  try{const d=g.getImageData(0,0,c.width,c.height),px=d.data;
   for(let j=0;j<px.length;j+=4){const m=Math.max(px[j],px[j+1],px[j+2]);
-   px[j+3]=m<18?0:m<70?Math.round((m-18)/52*255):255}
+   const lo=k==='goldBtn'?82:18,hi=k==='goldBtn'?165:70;px[j+3]=m<lo?0:m<hi?Math.round((m-lo)/(hi-lo)*255):255}
   g.putImageData(d,0,0)}catch(e){}
  KEYED[k]=c;return c}
 const ready=k=>{const i=IMG[k];if(!i||!i.complete||!i.naturalWidth)return null;
@@ -381,10 +381,10 @@ function hud(){rr(10,10,W-20,58,16,'rgba(5,5,10,.86)','#d4af37');
  fit('heartIcon',34,39,36,36,1,0,true);
  txt('UID-000',58,28,19,'#ffd700','left',900);
  txt(`LV ${S.level} • BOOST ${S.boost}${saveStatus?' • '+saveStatus:''}`,58,53,11,'#fff','left');
- fit('envelope',W-138,29,30,26);txt(Math.floor(S.credits).toLocaleString(),W-118,29,15,'#ffd700','left');
- fit('energy',W-138,54,22,22,1,0,true);txt(`${Math.floor(S.energy)}`,W-122,54,12,'#fff','left');
- fit('star',W-66,54,22,22,1,0,true);txt(`${S.heartTap}`,W-50,54,12,'#fff','left')}
-const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['battle','BATTLE'],['forge','FORGE'],['more','ONLINE']];
+ fit('envelope',W-150,29,30,26);txt(Math.floor(S.credits).toLocaleString(),W-130,29,15,'#ffd700','left');
+ fit('energy',W-150,54,22,22,1,0,true);txt(`${Math.floor(S.energy)}/400`,W-134,54,11,'#fff','left');
+ fit('heartIcon',W-72,54,22,22,1,0,true);txt(`${S.heartTap}/100`,W-56,54,11,'#ff9ec4','left')}
+const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['battle','BATTLE'],['forge','FORGE'],['more','SHOP ⭐']];
 function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');const ti=ready('tabBar');if(ti){ctx.save();ctx.globalAlpha=.5;ctx.drawImage(ti,8,y,W-16,56);ctx.restore()}
  tabs.forEach((t,i)=>{const w=(W-16)/6,x=8+i*w;
   if(scene===t[0])rr(x+3,y+6,w-6,44,14,'rgba(212,175,55,.32)','#ffd700');
@@ -395,24 +395,40 @@ function button(id,label,x,y,w,h,size=14){buttons.push({id,x,y,w,h});
  const press=S.btnPress===id?clamp(1-(performance.now()-S.btnPressT)/180,0,1):0;
  const sc=1-press*.055,cx=x+w/2,cy=y+h/2;
  ctx.save();ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
- const bi=ready('goldBtn');if(bi)ctx.drawImage(bi,x,y,w,h);
+ const bi=ready('goldBtn');
+ if(bi){ctx.save();ctx.beginPath();ctx.roundRect(x+2,y+2,w-4,h-4,14);ctx.clip();
+  const iw=bi.naturalWidth||bi.width,ih=bi.naturalHeight||bi.height;
+  const end=Math.min(w*.34,h*(iw*.24/ih)),srcEnd=iw*.24;
+  ctx.drawImage(bi,0,0,srcEnd,ih,x,y,end,h);
+  ctx.drawImage(bi,srcEnd,0,iw-2*srcEnd,ih,x+end,y,Math.max(1,w-2*end),h);
+  ctx.drawImage(bi,iw-srcEnd,0,srcEnd,ih,x+w-end,y,end,h);ctx.restore()}
  else rr(x,y,w,h,14,'rgba(90,64,8,.92)','#ffd700',2);
  if(press>0){ctx.globalAlpha=press*.35;rr(x,y,w,h,14,'#fff',null);ctx.globalAlpha=1}
- txt(label,cx,cy,size,'#2a1a00','center',900);ctx.restore()}
+ let fs=size;ctx.font=`900 ${fs}px system-ui,sans-serif`;
+ while(fs>9&&ctx.measureText(label).width>w-54){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
+ txt(label,cx,cy,fs,'#2a1a00','center',900);ctx.restore()}
+function statusBar(x,y,w,h,frac,label,color='#ff5f8f'){
+ frac=clamp(frac,0,1);rr(x,y,w,h,h/2,'rgba(2,2,8,.88)','#d4af37',2);
+ if(frac>0){const fw=Math.max(h,(w-6)*frac),g=ctx.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,'#ff5f8f');g.addColorStop(.55,color);g.addColorStop(1,'#ffd700');
+  rr(x+3,y+3,fw,h-6,(h-6)/2,g,null);
+  ctx.save();ctx.globalAlpha=.35;rr(x+6,y+4,Math.max(0,fw-8),(h-6)*.38,(h-6)/3,'#fff',null);ctx.restore()}
+ txt(label,x+w/2,y+h/2,Math.min(13,h*.58),'#fff','center',900)}
 function panel(x,y,w,h){rr(x,y,w,h,18,'rgba(5,5,12,.82)','#d4af37')}
 /* ---- TAP / BOOST ---- */
 function tapHeart(x=W/2,y=H*.36){if(S.energy<1){S.lastAction='No energy — regenerating';return S.taps}
  sfx('tap'); /* sound first, same touch, no perceived delay */
  S.energy-=1;S.taps++;S.heartTap++;S.combo++;S.heartKick=1;
- const gain=9.27;S.credits+=gain;if(P)P.totalEarned=(Number(P.totalEarned)||0)+gain;
+ let gain=9;const comboBonus=(S.combo>0&&S.combo%10===0)?10:0;gain+=comboBonus;
+ S.credits+=gain;if(P)P.totalEarned=(Number(P.totalEarned)||0)+gain;
  if(S.heartTap>=100){S.heartTap-=100;S.boost++;S.flash=.55;S.shake=Math.max(S.shake,.32);
   floaters.push({x,y:y-86,s:'+1 BOOST!',life:1.7,size:36,color:'#ffe98a'});
   shockwave(x,y,'#ffd700',250,7);shockwave(x,y,'#ff5f8f',180,5);
   burst(x,y,44,'spark','#ffe98a');burst(x,y,24,'coin');sfx('boost');celebrate(x,y)}
  burst(x,y,16,'heart');burst(x,y,9,'spark','#ffe98a');burst(x,y,6,'petal','#ff9ec4');
  shockwave(x,y,'rgba(255,215,0,.9)',92,3);
- floaters.push({x:x+(Math.random()-.5)*36,y:y-38,s:`+1 Heart  +${Math.round(gain)} credits`,life:1,size:19});markDirty();
- if(S.combo>0&&S.combo%10===0){floaters.push({x:W/2,y:H*.2,s:`COMBO ×${S.combo}`,life:1.4,size:34});
+ floaters.push({x:x+(Math.random()-.5)*36,y:y-38,s:`+1 Heart TAP  +${gain} credits${comboBonus?' (combo bonus +10)':''}`,life:1.15,size:17});markDirty();
+ if(comboBonus){floaters.push({x:W/2,y:H*.2,s:`COMBO ×${S.combo}  BONUS +10 credits`,life:1.4,size:25});
   firework(x,y-90);celebrate(x,y)}
  S.lastAction='Heart credited';return S.taps}
 function useBoost(){ /* real Heart Boost: level up the album card, cost = current level */
@@ -495,12 +511,21 @@ function drawTap(now){drawBackdrop();buttons.length=0;hud();goal();
   19+Math.min(9,S.combo*.3)+Math.sin(now/150)*1.6,'#ffb347','center',900);
  txt('TAP TO MARRY',cx,cy+size/2+30,25,'#ffd700','center',900);
  txt(`Taps ${S.taps} • Combo ×${S.combo}`,cx,cy+size/2+58,13,'#eee');
- const bw=W-56,by=H-150;const hb=ready('heartBar');if(hb){ctx.save();ctx.globalAlpha=.45;ctx.drawImage(hb,28,by-6,bw,26);ctx.restore();ctx.save();ctx.beginPath();ctx.rect(28,by-6,bw*(S.heartTap/100),26);ctx.clip();ctx.drawImage(hb,28,by-6,bw,26);ctx.restore()}else{rr(28,by,bw,14,7,'rgba(0,0,0,.7)','#d4af37');rr(30,by+2,(bw-4)*(S.heartTap/100),10,5,'#ff5f8f')}
- if(!reduced){const tipX=28+bw*(S.heartTap/100);
-  fit('heartIcon',tipX,by+7,26+Math.sin(now/220)*3,26+Math.sin(now/220)*3,.98,0,true);
-  if(S.heartTap>=80&&Math.random()<DT*7)sparkle(tipX,by+7,3)}
- txt('100 Heart TAP = 1 Boost',cx,by+30,11,'#ddd');
- button('useBoost',`UPGRADE ${BRIDES[S.albumCard].name} GRADE (${S.boost} Boost)`,W/2-150,H-120,300,48,13);
+ const eb=BRIDES[S.albumCard],elv=brideLv(eb),egi=gradeIdx(elv);
+ const ecost=Math.max(1,elv),enext=egi<14?GRADES[egi+1]:null;
+ const py=Math.max(cy+size/2+82,H-318);
+ panel(18,py,W-36,104);
+ txt('HOW TO EVOLVE',W/2,py+17,12,'#9be7ff','center',900);
+ txt(brideUnlocked(eb)?`${eb.name}  LV ${elv} ${GRADES[egi][0]}  →  LV ${elv+1} ${enext?enext[0]:'MAX'}`
+   :`${eb.name} is locked — marry her in MARRY`,W/2,py+39,16,'#fff','center',900);
+ txt(brideUnlocked(eb)?`Cost ${ecost} Boost • You have ${S.boost} • Reward: +1 LV, +1 battle damage`
+   :'Tap MARRY below, then come back to evolve',W/2,py+61,12,'#ffe98a');
+ txt(S.boost>=ecost&&brideUnlocked(eb)?'Ready: tap UPGRADE below ✓'
+   :`Need ${Math.max(0,ecost-S.boost)} more Boost — ${100-S.heartTap} Heart TAP to next Boost`,W/2,py+83,12,'#ff9ec4');
+ buttons.push({id:'goAlbum',x:18,y:py,w:W-36,h:104});
+ const bw=W-56,by=H-162;
+ statusBar(28,by,bw,30,S.heartTap/100,`HEART TAP ${S.heartTap}/100 — ${100-S.heartTap} taps = +1 Boost`,'#ffb347');
+ button('useBoost',brideUnlocked(eb)?`UPGRADE ${eb.name}: LV ${elv}→${elv+1} • COST ${ecost} BOOST`:`MARRY ${eb.name} FIRST`,W/2-165,H-124,330,50,13);
  nav()}
 /* ---- MARRY / UNLOCK ---- */
 function marry(){const b=BRIDES[S.brideIdx];if(!b||brideUnlocked(b)){S.lastAction='Already married';return false}
@@ -595,7 +620,7 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;hud();goal();
   ctx.beginPath();ctx.moveTo(cx,y+flipLift+6);ctx.lineTo(cx,y+h+flipLift-6);ctx.stroke();
   ctx.restore();if(Math.random()<DT*22)sparkle(cx,y+Math.random()*h,2)}
  const next=gi<14?GRADES[gi+1]:null;
- txt(next?`Next grade ${next[0]} ${next[1]} at LV ${lv+1} • cost ${Math.max(1,lv)} Boost`
+ txt(next?`Evolve: LV ${lv}→${lv+1} ${next[0]} ${next[1]} • cost ${Math.max(1,lv)} Boost • you have ${S.boost} • +1 damage`
    :'000 MAX GRADE reached',cx,y+h+22,12.5,'#ffe98a');
  const lw2=(W-32)/15;
  GRADES.forEach((g,i)=>{const gx=16+i*lw2;
@@ -617,7 +642,7 @@ function playCard(handIdx,col){if(S.used.includes(handIdx)||S.played.some(p=>p.c
  S.used.push(handIdx);S.played.push({c:col,card:S.hand[handIdx],born:performance.now(),fromX:40+handIdx*90,fromY:H-150});
  S.diceRoll=1;S.dice=1+Math.floor(Math.random()*6);S.mana=Math.max(0,S.mana-2);sfx('hit');
  const imbued=Object.values(P&&P.cardGems||{}).reduce((a,slots)=>a+(slots||[]).filter(Boolean).length,0);
- const dmg=8+S.dice+S.dualPower+imbued*2;
+ const dmg=8+S.dice+S.dualPower+imbued*2+brideLv(BRIDES[S.hand[handIdx]]); /* each card LV = +1 damage */
  setTimeout(()=>{S.hpRival=Math.max(0,S.hpRival-dmg);S.shake=Math.max(S.shake,.34);S.flash=.28;
   shockwave(W/2,170,'#ff5577',150,5);burst(W/2,170,26,'shard','#ff8fab');
   floaters.push({x:W/2,y:215,s:`-${dmg} RIVAL HP`,life:1.2,size:24,color:'#ff8fab'});burst(W/2,170,22,'star');
@@ -629,7 +654,7 @@ function playCard(handIdx,col){if(S.used.includes(handIdx)||S.played.some(p=>p.c
    shockwave(W/2,H-230,'#ff5577',120,4);
    floaters.push({x:W/2,y:H-210,s:'-6 YOUR HP',life:1,size:20,color:'#ff8fab'})}},1150);
  S.selected=-1;S.lastAction='Card played';return true}
-function hpBar(x,y,w,hp,max,color,label){const hb=ready('heartBar');if(hb){ctx.save();ctx.globalAlpha=.4;ctx.drawImage(hb,x,y-4,w,24);ctx.restore();ctx.save();ctx.beginPath();ctx.rect(x,y-4,w*clamp(hp/max,0,1),24);ctx.clip();ctx.drawImage(hb,x,y-4,w,24);ctx.restore()}else{rr(x,y,w,16,8,'rgba(0,0,0,.7)','#d4af37');rr(x+2,y+2,(w-4)*clamp(hp/max,0,1),12,6,color)}txt(`${label} ${hp}`,x+w/2,y+8,11,'#fff')}
+function hpBar(x,y,w,hp,max,color,label){statusBar(x,y,w,26,hp/max,`${label} ${hp}/${max}`,color)}
 function drawBattle(now){drawBackdrop();buttons.length=0;hud();goal();
  S.hpRivalShown+=(S.hpRival-S.hpRivalShown)*Math.min(1,4.5*DT);
  S.hpMineShown+=(S.hpMine-S.hpMineShown)*Math.min(1,4.5*DT);
@@ -837,7 +862,7 @@ function bidAuction(){if(!S.listings.length){S.lastAction='No duplicate listings
  return true}
 let SHOP=[];
 async function loadShop(){try{const d=await api('/shop/catalog');
-  SHOP=(d.products||[]).map(p=>[p.title,p.stars+' Stars',p.id]);
+  SHOP=(d.products||[]).map(p=>[p.title,p.stars+' Stars',p.id,p.description||p.benefit||'']);
   if(!SHOP.length)S.shopStatus='Shop catalog empty right now'}
  catch(e){S.shopStatus='Shop catalog unavailable ('+e.message+')'}}
 function buyStars(i){if(!(TG&&TG.initData)){S.shopStatus='Open inside Telegram to pay with Stars';S.lastAction=S.shopStatus;return false}
@@ -854,21 +879,24 @@ function tapSigil(){if(S.sigilDone>=3){S.lastAction='Sigil complete 3× today �
  else S.lastAction=`Sigil ${S.sigilTaps}/25`;
  return S.sigilTaps}
 function drawMore(now){drawBackdrop();buttons.length=0;hud();goal();
- xfit(rot(CARTA_GRADES,now,3000),W-38,H-118,58,76,.9,Math.sin(now/800)*.05);
- xfit('ui-gold-medallion-frame',38,H-118,54,54,.9,0,true);
- xfit('ui-gold-gem-pendant',38,104,44,44,.92,0,true);
- xfit(rot(COMBO_SIGILS,now,2300),W-38,104,48,48,.92,0,true);
  const panels=[['shop','SHOP'],['online','ONLINE'],['sigil','SIGIL']];
  panels.forEach((p,i)=>{const w=(W-40)/3,x=16+i*(w+4);
   rr(x,96,w,40,14,morePanel===p[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',morePanel===p[0]?'#ffd700':'#777');
   txt(p[1],x+w/2,116,13,morePanel===p[0]?'#ffd700':'#ddd');
   buttons.push({id:'panel-'+p[0],x,y:96,w,h:40})});
- if(morePanel==='shop'){txt('STARS SHOP — PAY TO ACCELERATE',W/2,148,15,'#ffd700','center',900);
-  SHOP.forEach((it,i)=>{const y=168+i*72;panel(20,y,W-40,62);
-   fit('btnStar',54,y+31,46,46,.96,0,true);
-   txt(it[0],92,y+21,15,'#fff','left');txt(it[1],92,y+43,14,'#ffd700','left');
-   button('buy'+i,'BUY',W-112,y+11,76,40,13)});
-  txt(S.shopStatus,W/2,168+4*72+14,12,'#eee')}
+ if(morePanel==='shop'){txt('⭐ STARS SHOP — PAY TO ACCELERATE',W/2,148,15,'#ffd700','center',900);
+  txt('Free path stays: 100 Heart TAP = 1 Boost. Stars only speed it up.',W/2,168,11,'#eee');
+  if(!SHOP.length){panel(20,190,W-40,96);txt('Loading Stars products…',W/2,222,15,'#fff');
+   txt(S.shopStatus,W/2,246,11,'#ccc');button('retryShop','RETRY SHOP',W/2-90,258,180,38,13)}
+  SHOP.forEach((it,i)=>{const y=184+i*74;panel(20,y,W-40,66);
+   fit('star',54,y+33,42,42,.96,0,true);
+   const benefit=it[3]||(/envelope/i.test(it[0])?'Gold Envelopes: bonus credits/cards path'
+     :/founder/i.test(it[0])?'Founder Pack: Boost + founder status'
+     :/boost/i.test(it[0])?'Heart Boost: evolve cards faster':'Acceleration only — never final cards');
+   txt(it[0],92,y+18,14,'#fff','left');txt(benefit,92,y+38,10.5,'#ccc','left');
+   txt(it[1],92,y+55,13,'#ffd700','left');
+   button('buy'+i,'BUY ⭐',W-112,y+13,76,40,13)});
+  if(SHOP.length)txt(S.shopStatus,W/2,184+SHOP.length*74+12,11,'#eee')}
  else if(morePanel==='online'){txt('MULTIPLAYER & AUCTION',W/2,148,16,'#ffd700','center',900);
   panel(20,166,W-40,148);txt(S.apiStatus,W/2,192,12.5,'#9be7ff');
   txt(S.mpStatus,W/2,220,13,'#fff');txt('Queue pairs you live; after 30s a labelled bot',W/2,246,11,'#ccc');
@@ -893,14 +921,43 @@ function drawMore(now){drawBackdrop();buttons.length=0;hud();goal();
  button('sound',S.muted?'SOUND OFF':'SOUND ON',16,H-116,140,38,12);
  button('tutorial','HOW TO PLAY',W-176,H-116,160,38,12);
  nav()}
-const TUTORIAL=[['PLAY','Tap the heart. Marry. Battle.','Everything else is one tap away in the menu.']];
-function drawTutorial(){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H);buttons.length=0; /* sem fundo de carta atras do coracao */
- fit('heart',W/2,H*.3,170,170,1,0,true);
- txt('UID-000',W/2,H*.47,30,'#ffd700','center',900);
- txt(TUTORIAL[0][1],W/2,H*.53,17,'#fff');
- txt(TUTORIAL[0][2],W/2,H*.58,13,'#ddd');
- button('tutNext','PLAY ▶',W/2-110,H-180,220,64,19)}
-function endTutorial(){tutorialStep=-1;
+const HELP={
+ tap:['TAP — HOW TO EVOLVE','1) Tap heart: +1 Heart TAP, +9 credits, -1 energy.',
+  '2) Every 10 combo: BONUS +10 credits.','3) 100 Heart TAP = +1 Boost (bar below).',
+  '4) UPGRADE spends Boost: card +1 LV, grade up, +1 battle damage.',
+  'Cost = card LV. Example LV 2 → LV 3 costs 2 Boost.'],
+ marry:['MARRY — UNLOCK CARDS','Pick a bride with PREV / NEXT.',
+  'MARRY spends credits shown on her card.','Married = card unlocked at LV 1.',
+  'Then evolve her with Boost in TAP or ALBUM.'],
+ album:['ALBUM — YOUR CARDS','◀ ▶ change card. FLIP shows the duplo back.',
+  'Grade frame = card LV (C → … → Ω → 000 MAX).','UPGRADE: cost = LV in Boost.',
+  'Reward: +1 LV, next grade, +1 battle damage.','Gem slots fill in FORGE.'],
+ battle:['BATTLE — WIN WITH CARDS','Tap a hand card, then tap YOUR AREA.',
+  'Play costs 2 mana. Dice + dual suit + gems add damage.',
+  'Each card LV = +1 damage. Evolve in TAP/ALBUM.',
+  'MULTIPLAYER QUEUE = real rival (bot labelled after ~30s).'],
+ forge:['FORGE — POWER UP','1 FUSION: fuse two married cards + dual suit.',
+  '2 GEMS: tap + slot to socket. Each gem = +2 damage.',
+  'Imbuir needs confirm. Desimbuir costs 100 credits.',
+  '3 ENCHANT: 300 credits, enchantment mist on card.'],
+ more:['SHOP ⭐ / ONLINE / SIGIL','SHOP: Stars buy acceleration only.',
+  'Never final cards — everything is earnable free.','100 Heart TAP = 1 Boost, free.',
+  'ONLINE: multiplayer + duplicate auction.','SIGIL: 25 taps = +25 Heart TAP, 3×/day.']};
+function drawHelp(){if(!helpOpen)return;
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.72)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const lines=HELP[scene]||HELP.tap,pw=Math.min(W-32,400),ph=86+lines.length*30;
+ const x=(W-pw)/2,y=Math.max(84,(H-ph)/2-20);
+ panel(x,y,pw,ph);glowBorder(performance.now(),x,y,pw,ph,18);
+ txt(lines[0],W/2,y+30,17,'#ffd700','center',900);
+ lines.slice(1).forEach((ln,i)=>{let fs=13;ctx.font=`800 ${fs}px system-ui,sans-serif`;while(fs>9&&ctx.measureText(ln).width>pw-30)fs-=.5;txt(ln,W/2,y+68+i*30,fs,'#fff')});
+ button('helpClose','CLOSE ✕',W/2-90,y+ph-52,180,42,14)}
+function drawHelpButton(now){const x=W-50,y=74,r=19;
+ const pulse=!helpSeen&&!reduced?1+Math.sin(now/280)*.12:1;
+ ctx.save();ctx.beginPath();ctx.arc(x+r,y+r,r*pulse,0,6.29);
+ ctx.fillStyle='rgba(5,5,12,.9)';ctx.fill();ctx.strokeStyle='#ffd700';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+ txt('?',x+r,y+r+1,20,'#ffd700','center',900);
+ buttons.push({id:'help',x,y,w:38,h:38})}
+function endTutorial(){tutorialStep=-1;helpOpen=false;helpSeen=true;
  try{localStorage.setItem('uid000-tutorial-done','1')}catch(e){}}
 let lastFrame=performance.now(),slowFrames=0;
 function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=DT*60;
@@ -922,7 +979,7 @@ function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=D
   ctx.translate((Math.random()-.5)*m,(Math.random()-.5)*m);
   S.shake=Math.max(0,S.shake-2.4*DT)}
  ({tap:drawTap,marry:drawMarry,album:drawAlbum,battle:drawBattle,forge:drawForge,more:drawMore}[scene]||drawTap)(now);
- if(tutorialStep>=0)drawTutorial();
+ drawHelpButton(now);drawHelp();
  drawParticles();drawBoostOverlay(now);
  ctx.restore();
  if(S.flash>0){ctx.save();ctx.globalCompositeOperation='screen';
@@ -962,16 +1019,17 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='u
  else if(id==='fuseB')S.fuseB=(S.fuseB+1)%BRIDES.length;
  else if(id==='bid')bidAuction();
  else if(id==='sigilTap')tapSigil();
- else if(id==='tutorial')tutorialStep=0;
+ else if(id==='tutorial'||id==='help'){helpOpen=true;sfx('magic')}
+ else if(id==='helpClose')endTutorial();
+ else if(id==='goAlbum'){scene='album';sfx('tap')}
+ else if(id==='retryShop'){S.shopStatus='Reloading shop…';loadShop()}
  else if(id.startsWith('forge-'))forgePanel=id.slice(6);
  else if(id==='sound'){S.muted=!S.muted;S.lastAction=S.muted?'Sound off':'Sound on';if(!S.muted)sfx('magic')}}
 cv.addEventListener('pointerdown',e=>{audioInit();const x=e.clientX,y=e.clientY;
  if(gate!=='ready'){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(b&&b.id==='retryBoot'){gate='loading';bootPlayer()}return}
- if(tutorialStep>=0){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
-  if(b&&b.id==='tutSkip')endTutorial();
-  else if(b&&b.id==='tutNext')endTutorial()
-  return}
+ if(helpOpen){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+  if(b&&b.id==='helpClose')endTutorial();return}
  if(y>H-64){const ns=tabs[Math.min(5,Math.floor(x/(W/6)))][0];
   if(ns!==scene){scene=ns;S.sceneAnim=reduced?1:0;sfx('tap')}
   if(scene==='album'&&S.flipTarget)S.logoPresent=0;return}
