@@ -398,7 +398,7 @@ function toast(msg){rewardToast=msg;rewardToastT=2.6;
  floaters.push({x:W/2,y:H*.22,s:msg,life:1.6,size:21,color:'#ffe98a'})}
 function grantReward(source,opts={}){if(!P)return '';
  ensureEconomy();const parts=[];
- if(opts.credits){S.credits+=opts.credits;parts.push('+'+opts.credits+' credits')}
+ if(opts.credits){S.credits+=opts.credits;P.totalEarned=(Number(P.totalEarned)||0)+opts.credits;parts.push('+'+opts.credits+' credits')}
  if(opts.runes){P.runes+=opts.runes;parts.push('+'+opts.runes+' RUNE'+(opts.runes>1?'S':''))}
  if(opts.envelopes){P.envelopes+=opts.envelopes;parts.push('+'+opts.envelopes+' GOLD ENVELOPE')}
  if(opts.suit){P.suitTokens[opts.suit]=(P.suitTokens[opts.suit]||0)+1;
@@ -406,7 +406,9 @@ function grantReward(source,opts={}){if(!P)return '';
  if(opts.gem){const g=opts.gem;P.gems[g+'_small']=(P.gems[g+'_small']||0)+1;
   parts.push('+1 '+g+' gem')}
  if(opts.heartTap){S.heartTap+=opts.heartTap;
-  while(S.heartTap>=100){S.heartTap-=100;S.boost++;parts.push('+1 BOOST')}}
+  while(S.heartTap>=100){S.heartTap-=100;S.boost++;const bonus=tapMult()*10;
+   S.credits+=bonus;P.totalEarned=(Number(P.totalEarned)||0)+bonus;
+   parts.push('+1 BOOST +'+bonus+' credits')}}
  if(parts.length){toast(source+': '+parts.join(' • '));celebrate(W/2,H*.3);
   burst(W/2,H*.3,30,'coin');burst(W/2,H*.3,18,'star');sfx('victory');markDirty()}
  return parts.join(' • ')}
@@ -417,11 +419,14 @@ function openEnvelope(){ensureEconomy();
   S.shake=.3;floaters.push({x:W/2,y:H*.3,s:'NO ENVELOPE',life:1.1,size:24,color:'#ff8fab'});return false}
  P.envelopes--;P.envelopesOpened++;envAnim=reduced?.4:1.6;
  const roll=Math.random();let msg;
- if(roll<.3){const c=150+Math.floor(Math.random()*350);S.credits+=c;msg='+'+c+' credits'}
+ if(roll<.3){const c=150+Math.floor(Math.random()*350);S.credits+=c;if(P)P.totalEarned=(Number(P.totalEarned)||0)+c;msg='+'+c+' credits'}
  else if(roll<.55){const g=randGem();P.gems[g+'_small']=(P.gems[g+'_small']||0)+1;msg='+1 '+g+' gem (FORGE → GEMS)'}
  else if(roll<.75){P.runes++;msg='+1 RUNE (FORGE → ENCHANT)'}
  else if(roll<.9){const su=randSuit();P.suitTokens[su]++;msg='+1 '+su+' SUIT (FORGE → FUSION)'}
- else{S.heartTap+=25;while(S.heartTap>=100){S.heartTap-=100;S.boost++}msg='+25 Heart TAP'}
+ else{S.heartTap+=25;msg='+25 Heart TAP';
+  while(S.heartTap>=100){S.heartTap-=100;S.boost++;const bonus=tapMult()*10;
+   S.credits+=bonus;if(P)P.totalEarned=(Number(P.totalEarned)||0)+bonus;
+   msg+=' = +1 BOOST +'+bonus+' credits'}}
  envReward=msg;toast('✉ GOLD ENVELOPE: '+msg);S.flash=.5;S.shake=Math.max(S.shake,.25);
  shockwave(W/2,H*.36,'#ffd700',260,6);burst(W/2,H*.36,40,'coin');
  burst(W/2,H*.36,24,'star');sfx('boost');celebrate(W/2,H*.36);markDirty();
@@ -464,12 +469,29 @@ function drawEnvelopeOverlay(now){if(envAnim<=0)return;envAnim-=DT;
 
 function syncFromServer(){if(!P)return;ensureEconomy();
  S.credits=Number(P.credits)||0;S.taps=Math.floor(Number(P.totalTaps)||0);
- S.energy=Number(P.energy??P.tapEnergy)||0;S.heartTap=Math.floor(Number(P.heartTap)||0);
- S.boost=Math.floor(Number(P.heartBoost)||0);S.boostUntil=Number(P.boostUntil)||0;S.boostCooldownUntil=Number(P.boostCooldownUntil)||0;S.weddingUses=Math.floor(Number(P.boostUses)||0)}
+ S.energy=Math.max(0,Number(P.energy??P.tapEnergy)||0);S.heartTap=Math.max(0,Math.floor(Number(P.heartTap)||0));
+ S.boost=Math.max(0,Math.floor(Number(P.heartBoost)||0));S.boostUntil=Number(P.boostUntil)||0;S.boostCooldownUntil=Number(P.boostCooldownUntil)||0;S.weddingUses=Math.floor(Number(P.boostUses)||0);
+ /* acúmulo salvo >=100 nunca fica preso: converte igual ao TAP */
+ while(S.heartTap>=100){S.heartTap-=100;S.boost++;const bonus=tapMult()*10;
+  S.credits+=bonus;P.totalEarned=(Number(P.totalEarned)||0)+bonus}
+ /* acúmulos que zeravam ao reabrir: combo, sigilo e vitórias de duelo */
+ S.combo=Math.max(0,Math.floor(Number(P.combo)||0));
+ S.sigilTaps=Math.max(0,Math.floor(Number(P.sigilTaps)||0));
+ S.sigilDone=Math.max(0,Math.floor(Number(P.sigilDone)||0));
+ S.duelWins=Math.max(0,Math.floor(Number(P.duelStats&&P.duelStats.wins)||0));
+ if(checkCardAffordable())markDirty()}
 let saveTimer=0,saving=false,saveDirty=false;
-function markDirty(){if(!P)return;
+/* AVISO: tem credito p/ comprar nova carta de grade (uma vez por carta) */
+function checkCardAffordable(){if(!P)return false;const nc=nextLockedCard();if(!nc)return false;
+ if(S.credits>=nc.cost&&P.cardReadyNotified!==nc.id){P.cardReadyNotified=nc.id;
+  const msg='💳 CREDIT READY: buy '+nc.name+' GRADE '+cardTier(nc)+' — '+nc.cost+' credits in CARDS';
+  toast(msg);S.lastAction=msg;return true}
+ if(S.credits<nc.cost&&P.cardReadyNotified===nc.id){P.cardReadyNotified='';return true}
+ return false}
+function markDirty(){if(!P)return;checkCardAffordable();
  P.credits=Math.floor(S.credits);P.totalTaps=S.taps;P.energy=Math.floor(S.energy);
- P.heartTap=S.heartTap;P.heartBoost=S.boost;saveDirty=true;saveStatus='Saving…';
+ P.heartTap=S.heartTap;P.heartBoost=S.boost;P.combo=S.combo;
+ P.sigilTaps=S.sigilTaps;P.sigilDone=S.sigilDone;saveDirty=true;saveStatus='Saving…';
  clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,700)}
 async function saveNow(){if(!P||saving||!saveDirty)return;saving=true;saveDirty=false;
  try{const uid=TG.initDataUnsafe.user.id;
@@ -816,8 +838,13 @@ function tapHeart(x=W/2,y=H*.36){if(S.energy<1){S.lastAction='No energy — rege
  S.energy-=1;S.taps++;const heartGain=weddingActive()?2:1;S.heartTap+=heartGain;S.combo++;S.heartKick=1;
  let gain=tapMult()*(weddingActive()?2:1);const comboBonus=(S.combo>0&&S.combo%10===0)?gain:0;gain+=comboBonus;
  S.credits+=gain;if(P)P.totalEarned=(Number(P.totalEarned)||0)+gain;
+ let convMsg='';
  while(S.heartTap>=100){S.heartTap-=100;S.boost++;S.flash=.55;S.shake=Math.max(S.shake,.32);
-  floaters.push({x,y:y-86,s:'+1 BOOST!',life:1.7,size:36,color:'#ffe98a'});
+  /* 100 Heart TAP nunca some: vira +1 Boost E bonus de creditos p/ comprar cartas.
+     Creditos nunca resetam; so o contador Heart TAP recomeca. */
+  const bonus=tapMult()*10;S.credits+=bonus;if(P)P.totalEarned=(Number(P.totalEarned)||0)+bonus;
+  convMsg='100 Heart TAP = +1 Boost +'+bonus+' credits — credits kept!';
+  floaters.push({x,y:y-86,s:'+1 BOOST! +'+bonus+' credits',life:1.9,size:30,color:'#ffe98a'});
   shockwave(x,y,'#ffd700',250,7);shockwave(x,y,'#ff5f8f',180,5);
   burst(x,y,44,'spark','#ffe98a');burst(x,y,24,'coin');sfx('boost');celebrate(x,y)}
  burst(x,y,8,'heart');burst(x,y,5,'spark','#ffe98a');burst(x,y,3,'petal','#ff9ec4');
@@ -827,7 +854,7 @@ function tapHeart(x=W/2,y=H*.36){if(S.energy<1){S.lastAction='No energy — rege
   firework(x,y-90);celebrate(x,y)}
  if(S.combo>0&&S.combo%25===0)grantReward('COMBO ×'+S.combo,{runes:1});
  if(S.taps>0&&S.taps%250===0)grantReward(S.taps+' TAPS',{envelopes:1});
- S.lastAction='Heart credited';return S.taps}
+ S.lastAction=convMsg||'Heart credited';return S.taps}
 function useBoost(){ /* real Heart Boost: level up the album card, cost = current level */
  const b=BRIDES[S.albumCard];
  if(!brideUnlocked(b)){S.lastAction='Marry '+b.name+' first';S.shake=.3;
@@ -924,7 +951,7 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
    :`Need ${Math.max(0,ecost-S.boost)} more Boost — ${100-S.heartTap} Heart TAP to next`,W/2,py+72,11,'#ff9ec4');
  {const nc=nextLockedCard(),gainNow=tapMult()*(weddingActive()?2:1);
   txt(nc?`NEXT CARD: ${nc.name} • GRADE ${cardTier(nc)} • ${nc.cost} credits`:'NEXT CARD: all catalog cards owned',W/2,py+86,11.5,'#ffe98a','center',900);
-  txt(nc?(S.credits>=nc.cost?`Ready to buy in CARDS • you have ${Math.floor(S.credits).toLocaleString()} credits`
+  txt(nc?(S.credits>=nc.cost?`💳 CREDIT READY: buy ${nc.name} GRADE ${cardTier(nc)} in CARDS • you have ${Math.floor(S.credits).toLocaleString()} credits`
     :`Missing ${nc.cost-Math.floor(S.credits)} credits • ~${tapsToAfford(nc.cost)} taps at +${gainNow}/tap • next Boost in ${100-S.heartTap} taps`)
     :`Next gain: +${gainNow} credits/tap • next Boost in ${100-S.heartTap} taps`,W/2,py+101,10.5,'#9be7ff','center',900)}
  buttons.push({id:'goAlbum',x:18,y:py,w:W-36,h:118});
@@ -1067,7 +1094,7 @@ function duelAttack(){if(S.duelBusy||S.diceAnim>0)return false;
    :`🎲 You rolled ${d} → ${pw.base} (6+LV${pw.lv}${pw.gems?'+gems'+pw.gems*2:''}${pw.ench?'+ench3':''}) + ${d*2} = ${dmg} damage`;
   sfx('hit');
   if(S.duelHpRival<=0){S.duelBusy=false;S.duelWins++;
-   const reward=120+S.duelRound*20;S.credits+=reward;
+   const reward=120+S.duelRound*20;S.credits+=reward;if(P)P.totalEarned=(Number(P.totalEarned)||0)+reward;
    if(P){P.duelStats=P.duelStats||{wins:0,losses:0};P.duelStats.wins++;markDirty()}
    celebrate(W/2,H*.36);
    S.duelMsg=`🏆 DUEL WON in round ${S.duelRound}! +${reward} credits +1 RUNE +1 ENVELOPE. Tap NEW DUEL.`;
@@ -1153,7 +1180,7 @@ function drawDuel(now){drawBackdrop();buttons.length=0;goal();
 function endBattle(result){if(S.battleOver)return false;
  S.battleOver=true;S.battleResult=result;S.battleBusy=false;S.turn='you';
  S.battleReward=result==='win'?200:result==='draw'?50:0;
- if(S.battleReward)S.credits+=S.battleReward;
+ if(S.battleReward){S.credits+=S.battleReward;if(P)P.totalEarned=(Number(P.totalEarned)||0)+S.battleReward}
  if(result==='win')grantReward('BATTLE WON',{runes:1,envelopes:1,suit:randSuit()});
  else if(result==='draw')grantReward('BATTLE DRAW',{runes:1});
  if(P){P.boardStats=P.boardStats||{wins:0,losses:0,played:0};
@@ -1565,11 +1592,14 @@ function buyStars(i){if(!SHOP[i]){S.shopStatus='Stars product not loaded yet —
  return true}
 function tapSigil(){if(S.sigilDone>=3){S.lastAction='Sigil complete 3× today — recharge 4h';return S.sigilTaps}
  S.sigilTaps++;sfx('magic');burst(W/2,H*.34,14,'star');shockwave(W/2,H*.36,'#ffd700',130,4);
- if(S.sigilTaps>=25){S.sigilTaps=0;S.sigilDone++;S.heartTap=Math.min(99,S.heartTap+25);
+ if(S.sigilTaps>=25){S.sigilTaps=0;S.sigilDone++;S.heartTap+=25;
+  while(S.heartTap>=100){S.heartTap-=100;S.boost++;const bonus=tapMult()*10;
+   S.credits+=bonus;if(P)P.totalEarned=(Number(P.totalEarned)||0)+bonus;
+   floaters.push({x:W/2,y:H*.26,s:'+1 BOOST! +'+bonus+' credits',life:1.9,size:30,color:'#ffe98a'})}
   S.lastAction='Sigil complete: +25 Heart TAP +1 RUNE +1 ENVELOPE';celebrate(W/2,H*.34);markDirty();
   grantReward('SIGIL COMPLETE',{runes:1,envelopes:1})}
  else S.lastAction=`Sigil ${S.sigilTaps}/25`;
- return S.sigilTaps}
+ markDirty();return S.sigilTaps}
 function drawMore(now){drawBackdrop();buttons.length=0;goal();
  const panels=[['shop','SHOP'],['envelopes','✉ ENVELOPES'],['online','ONLINE'],['sigil','SIGIL']];
  panels.forEach((p,i)=>{const w=(W-44)/4,x=16+i*(w+4);
