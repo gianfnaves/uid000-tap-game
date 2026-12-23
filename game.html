@@ -45,8 +45,8 @@ function goal(){/* faixa reservada abaixo do HUD fixo (HUD termina em y=74):
    texto CENTRADO em W/2, largura simetrica (margem 55 dos dois lados,
    sem invadir o botao ? em x=W-50) e sem encostar no conteudo (y>=96) */
  let fs=13;ctx.font=`900 ${fs}px system-ui,sans-serif`;
- while(fs>9&&ctx.measureText(GOALS[scene]||'').width>W-110){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
- const tw=ctx.measureText(GOALS[scene]||'').width;
+ while(fs>9&&ctx.measureText(tr(GOALS[scene]||'')).width>W-110){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
+ const tw=ctx.measureText(tr(GOALS[scene]||'')).width;
  goalBox={x:W/2-tw/2,y:82,w:tw,h:14,cx:W/2,cy:89};
  txt(GOALS[scene]||'',W/2,89,fs,'#ffe98a','center',900)}
 let fpsEMA=60,quality=2; /* 2 full, 1 reduced DPR, 0 minimal effects */
@@ -173,8 +173,87 @@ function containImg(c,i,x,y,w,h,alpha=1){if(!i)return false;
  c.save();c.globalAlpha=alpha;c.drawImage(i,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore();return true}
 function rr(x,y,w,h,r,fill,stroke,lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);
  if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
-function txt(s,x,y,size=16,color='#fff',align='center',weight=800){
- ctx.font=`${weight} ${size}px system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';
+
+/* ===== LINGUAS: leque 2 por vez (PT/EN > ES/RU > FR/DE > IT/JA >
+   KO/ZH > AR/HI > TR/PL > NL/SV). Traducao do MiniApp aplicada em
+   txt(): dicionario exato + frases; nomes de cartas/personagens nao
+   sao traduzidos. ES e RU completos nas telas principais. ===== */
+const LANG_PAIRS=[['pt','en'],['es','ru'],['fr','de'],['it','ja'],
+ ['ko','zh'],['ar','hi'],['tr','pl'],['nl','sv']];
+const LANG_CODES=LANG_PAIRS.flat();
+let lang='en',langPair=0,langFan=false;
+try{const sv=localStorage.getItem('uid000-lang');if(LANG_CODES.includes(sv))lang=sv}catch(e){}
+langPair=Math.max(0,LANG_PAIRS.findIndex(pr=>pr.includes(lang)));
+function setLang(l){if(!LANG_CODES.includes(l))return;lang=l;
+ langPair=Math.max(0,LANG_PAIRS.findIndex(pr=>pr.includes(l)));
+ try{localStorage.setItem('uid000-lang',l)}catch(e){}}
+/* linhas: [EN,PT,ES,RU,FR,DE,IT,JA,KO,ZH,AR,HI,TR,PL,NL,SV] */
+const LANG_ORDER=['pt','es','ru','fr','de','it','ja','ko','zh','ar','hi','tr','pl','nl','sv'];
+const I18N_ROWS=[
+['CREDITS buy cards','CRÉDITOS compram cartas','CRÉDITOS compran cartas','КРЕДИТЫ покупают карты','CRÉDITS achètent des cartes','CREDITS kaufen Karten','CREDITI comprano carte','クレジットでカード購入','크레딧으로 카드 구매','信用点买卡','الاعتمادات تشتري البطاقات','क्रेडिट से कार्ड खरीदें','KREDİ kart alır','KREDYTY kupują karty','CREDITS kopen kaarten','CREDITS köper kort'],
+['RUNES','RUNAS','RUNAS','РУНЫ','RUNES','RUNEN','RUNE','ルーン','룬','符文','رونات','रून','RÜNLER','RUNY','RUNEN','RUNOR'],
+['ENVELOPES','ENVELOPES','SOBRES','КОНВЕРТЫ','ENVELOPPES','UMSCHLÄGE','BUSTE','封筒','봉투','信封','مظاريف','लिफाफे','ZARFLAR','KOPERTY','ENVELOPPEN','KUVERT'],
+['ENERGY','ENERGIA','ENERGÍA','ЭНЕРГИЯ','ÉNERGIE','ENERGIE','ENERGIA','エネルギー','에너지','能量','طاقة','ऊर्जा','ENERJİ','ENERGIA','ENERGIE','ENERGI'],
+['HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP'],
+['TAP TO MARRY','TOQUE PARA CASAR','TOCA PARA CASARTE','НАЖМИ, ЧТОБЫ ЖЕНИТЬСЯ','TOUCHE POUR ÉPOUSER','TIPPEN ZUM HEIRATEN','TOCCA PER SPOSARTI','タップして結婚','탭하여 결혼','点击结婚','انقر للزواج','शादी के लिए टैप करें','EVLENMEK İÇİN DOKUN','DOTKNIJ, ABY SIĘ OŻENIĆ','TIK OM TE TROUWEN','TRYCK FÖR ATT GIFTA DIG'],
+['HOW TO EVOLVE','COMO EVOLUIR','CÓMO EVOLUCIONAR','КАК РАЗВИВАТЬСЯ','COMMENT ÉVOLUER','SO ENTWICKELST DU DICH','COME EVOLVERE','進化の方法','진화 방법','如何进化','كيفية التطور','विकास कैसे करें','NASIL GELİŞİLİR','JAK EWOLUOWAĆ','HOE TE EVOLUEREN','HUR DU UTVECKLAS'],
+['SHOP','LOJA','TIENDA','МАГАЗИН','BOUTIQUE','SHOP','NEGOZIO','ショップ','상점','商店','متجر','दुकान','MAĞAZA','SKLEP','WINKEL','BUTIK'],
+['CARDS','CARTAS','CARTAS','КАРТЫ','CARTES','KARTEN','CARTE','カード','카드','卡牌','بطاقات','कार्ड','KARTLAR','KARTY','KAARTEN','KORT'],
+['MARRY','CASAR','CASARSE','ЖЕНИТЬСЯ','ÉPOUSER','HEIRATEN','SPOSARSI','結婚','결혼','结婚','زواج','शादी','EVLEN','ŚLUB','TROUWEN','GIFTA SIG'],
+['ALBUM','ÁLBUM','ÁLBUM','АЛЬБОМ','ALBUM','ALBUM','ALBUM','アルバム','앨범','相册','ألبوم','एल्बम','ALBÜM','ALBUM','ALBUM','ALBUM'],
+['DUEL','DUELO','DUELO','ДУЭЛЬ','DUEL','DUELL','DUELLO','決闘','결투','决斗','مبارزة','द्वंद्व','DÜELLO','POJEDYNEK','DUEL','DUELL'],
+['BATTLE','BATALHA','BATALLA','БИТВА','BATAILLE','KAMPF','BATTAGLIA','バトル','배틀','战斗','معركة','युद्ध','SAVAŞ','BITWA','GEVECHT','STRID'],
+['FORGE','FORJA','FORJA','КУЗНИЦА','FORGE','SCHMIEDE','FORGIA','鍛冶','대장간','锻造','حدادة','भट्ठी','DEMİRHANE','KUŹNIA','SMEDERIJ','SMEDJA'],
+['LOCKED','BLOQUEADA','BLOQUEADA','ЗАКРЫТА','VERROUILLÉE','GESPERRT','BLOCCATA','ロック中','잠김','未解锁','مقفلة','लॉक','KİLİTLİ','ZABLOKOWANA','VERGRENDELD','LÅST'],
+['OWNED','SUA','TUYA','ВАША','POSSÉDÉE','DEINE','TUA','所有','보유','已拥有','مملوكة','आपकी','SENİN','TWOJA','VAN JOU','DIN'],
+['BUY CARD','COMPRAR CARTA','COMPRAR CARTA','КУПИТЬ КАРТУ','ACHETER LA CARTE','KARTE KAUFEN','COMPRA CARTA','カード購入','카드 구매','购买卡牌','شراء بطاقة','कार्ड खरीदें','KART AL','KUP KARTĘ','KAART KOPEN','KÖP KORT'],
+['NEXT CARD','PRÓXIMA CARTA','PRÓXIMA CARTA','СЛЕДУЮЩАЯ КАРТА','CARTE SUIVANTE','NÄCHSTE KARTE','PROSSIMA CARTA','次のカード','다음 카드','下一张卡','البطاقة التالية','अगला कार्ड','SONRAKİ KART','NASTĘPNA KARTA','VOLGENDE KAART','NÄSTA KORT'],
+['CLOSE','FECHAR','CERRAR','ЗАКРЫТЬ','FERMER','SCHLIESSEN','CHIUDI','閉じる','닫기','关闭','إغلاق','बंद करें','KAPAT','ZAMKNIJ','SLUITEN','STÄNG'],
+['NEXT','PRÓXIMA','SIGUIENTE','ДАЛЕЕ','SUIVANT','WEITER','AVANTI','次へ','다음','下一个','التالي','अगला','SONRAKİ','DALEJ','VOLGENDE','NÄSTA'],
+['PREV','ANTERIOR','ANTERIOR','НАЗАД','PRÉC.','ZURÜCK','INDIETRO','前へ','이전','上一个','السابق','पिछला','ÖNCEKİ','POPRZEDNIA','VORIGE','FÖREGÅENDE'],
+['PAGE','PÁGINA','PÁGINA','СТРАНИЦА','PAGE','SEITE','PAGINA','ページ','페이지','页','صفحة','पेज','SAYFA','STRONA','PAGINA','SIDA'],
+['ATTACK','ATACAR','ATACAR','АТАКА','ATTAQUER','ANGREIFEN','ATTACCA','攻撃','공격','攻击','هجوم','हमला','SALDIR','ATAKUJ','AANVALLEN','ATTACKERA'],
+['CHANGE CARD','TROCAR CARTA','CAMBIAR CARTA','СМЕНИТЬ КАРТУ','CHANGER DE CARTE','KARTE WECHSELN','CAMBIA CARTA','カード変更','카드 교체','换卡','تغيير البطاقة','कार्ड बदलें','KART DEĞİŞTİR','ZMIEŃ KARTĘ','KAART WISSELEN','BYT KORT'],
+['ONLINE','ONLINE','EN LÍNEA','ОНЛАЙН','EN LIGNE','ONLINE','ONLINE','オンライン','온라인','在线','متصل','ऑनलाइन','ÇEVRİMİÇİ','ONLINE','ONLINE','ONLINE'],
+['RESTART','REINICIAR','REINICIAR','ЗАНОВО','RECOMMENCER','NEUSTART','RICOMINCIA','再開','다시 시작','重新开始','إعادة البدء','फिर शुरू करें','YENİDEN BAŞLA','OD NOWA','OPNIEUW','STARTA OM'],
+['SOUND ON','SOM LIGADO','SONIDO SÍ','ЗВУК ВКЛ','SON ACTIVÉ','TON AN','AUDIO SÌ','サウンドON','사운드 켜짐','声音开','الصوت يعمل','ध्वनि चालू','SES AÇIK','DŹWIĘK WŁ.','GELUID AAN','LJUD PÅ'],
+['SOUND OFF','SOM DESLIGADO','SONIDO NO','ЗВУК ВЫКЛ','SON COUPÉ','TON AUS','AUDIO NO','サウンドOFF','사운드 꺼짐','声音关','الصوت متوقف','ध्वनि बंद','SES KAPALI','DŹWIĘK WYŁ.','GELUID UIT','LJUD AV'],
+['HOW TO PLAY','COMO JOGAR','CÓMO JUGAR','КАК ИГРАТЬ','COMMENT JOUER','SO SPIELST DU','COME GIOCARE','遊び方','플레이 방법','玩法','كيفية اللعب','कैसे खेलें','NASIL OYNANIR','JAK GRAĆ','HOE TE SPELEN','HUR MAN SPELAR'],
+['Tap the heart. Earn credits and Heart TAP.','Toque no coração. Ganhe créditos e Heart TAP.','Toca el corazón. Gana créditos y Heart TAP.','Нажимай на сердце. Получай кредиты и Heart TAP.','Touche le cœur. Gagne des crédits et Heart TAP.','Tippe aufs Herz. Verdiene Credits und Heart TAP.','Tocca il cuore. Guadagna crediti e Heart TAP.','ハートをタップ。クレジットとHeart TAPを獲得。','하트를 탭하세요. 크레딧과 Heart TAP 획득.','点击爱心，获得信用点和 Heart TAP。','انقر القلب. اكسب الاعتمادات وHeart TAP.','दिल पर टैप करें। क्रेडिट और Heart TAP कमाएँ।','Kalbe dokun. Kredi ve Heart TAP kazan.','Dotknij serca. Zdobądź kredyty i Heart TAP.','Tik op het hart. Verdien credits en Heart TAP.','Tryck på hjärtat. Tjäna credits och Heart TAP.'],
+['Choose a bride. Marry to unlock her card.','Escolha uma noiva. Case para desbloquear a carta dela.','Elige una novia. Cásate para desbloquear su carta.','Выбери невесту. Женись, чтобы открыть её карту.','Choisis une mariée. Épouse-la pour débloquer sa carte.','Wähle eine Braut. Heirate, um ihre Karte freizuschalten.','Scegli una sposa. Sposala per sbloccare la sua carta.','花嫁を選んで結婚し、カードを解放。','신부를 골라 결혼하고 카드를 여세요.','选择新娘，结婚解锁她的卡。','اختر عروسًا. تزوج لفتح بطاقتها.','दुल्हन चुनें। शादी करके कार्ड खोलें।','Bir gelin seç. Kartını açmak için evlen.','Wybierz pannę młodą. Ożeń się, aby odblokować jej kartę.','Kies een bruid. Trouw om haar kaart te ontgrendelen.','Välj en brud. Gift dig för att låsa upp hennes kort.'],
+['Your cards. CARDS lists every category • SEE BACK flips.','Suas cartas. CARTAS lista todas as categorias • VERSO vira.','Tus cartas. CARTAS lista cada categoría • REVERSO gira.','Твои карты. КАРТЫ — все категории • ОБРАТНАЯ СТОРОНА переворачивает.','Tes cartes. CARTES liste chaque catégorie • DOS retourne.','Deine Karten. KARTEN listet jede Kategorie • RÜCKSEITE dreht um.','Le tue carte. CARTE elenca ogni categoria • RETRO gira.','あなたのカード。カードで全カテゴリ・裏面で反転。','내 카드. 카드에서 모든 카테고리 • 뒷면 뒤집기.','你的卡牌。卡牌列出所有类别 • 背面翻转。','بطاقاتك. البطاقات تسرد كل فئة • الخلف يقلب.','आपके कार्ड। कार्ड हर श्रेणी • पिछला भाग पलटता है।','Kartların. KARTLAR her kategoriyi listeler • ARKA çevirir.','Twoje karty. KARTY listują kategorie • REWERS odwraca.','Jouw kaarten. KAARTEN toont elke categorie • ACHTERKANT draait om.','Dina kort. KORT listar varje kategori • BAKSIDA vänder.'],
+['DUEL 1×1: your card vs rival card. The dice decides both attacks.','DUELO 1×1: sua carta contra a do rival. O dado decide os ataques.','DUELO 1×1: tu carta contra la rival. El dado decide los ataques.','ДУЭЛЬ 1×1: твоя карта против карты соперника. Кубик решает атаки.','DUEL 1×1 : ta carte contre celle du rival. Le dé décide des attaques.','DUELL 1×1: deine Karte gegen die des Rivalen. Der Würfel entscheidet.','DUELLO 1×1: la tua carta contro il rivale. Il dado decide gli attacchi.','決闘1×1：あなたのカード対ライバル。サイコロが攻撃を決定。','결투 1×1: 내 카드 대 상대 카드. 주사위가 공격 결정.','决斗1×1：你的卡对对手卡。骰子决定攻击。','مبارزة 1×1: بطاقتك ضد بطاقة الخصم. النرد يقرر الهجمات.','द्वंद्व 1×1: आपका कार्ड बनाम प्रतिद्वंद्वी। पासा हमले तय करता है।','DÜELLO 1×1: kartın rakibe karşı. Zar saldırıları belirler.','POJEDYNEK 1×1: twoja karta przeciw rywalowi. Kostka decyduje o atakach.','DUEL 1×1: jouw kaart tegen de rivaal. De dobbelsteen beslist.','DUELL 1×1: ditt kort mot rivalens. Tärningen avgör attackerna.'],
+['BATTLE 3×3: play cards, dice adds damage.','BATALHA 3×3: jogue cartas, o dado soma dano.','BATALLA 3×3: juega cartas, el dado suma daño.','БИТВА 3×3: играй карты, кубик добавляет урон.','BATAILLE 3×3 : joue des cartes, le dé ajoute des dégâts.','KAMPF 3×3: spiele Karten, der Würfel erhöht Schaden.','BATTAGLIA 3×3: gioca carte, il dado aggiunge danno.','バトル3×3：カードを出し、サイコロがダメージ追加。','배틀 3×3: 카드를 내고 주사위가 피해 추가.','战斗3×3：出牌，骰子增加伤害。','معركة 3×3: العب البطاقات، النرد يضيف ضررًا.','युद्ध 3×3: कार्ड खेलें, पासा क्षति जोड़ता है।','SAVAŞ 3×3: kart oyna, zar hasar ekler.','BITWA 3×3: zagrywaj karty, kostka dodaje obrażenia.','GEVECHT 3×3: speel kaarten, dobbelsteen voegt schade toe.','STRID 3×3: spela kort, tärningen lägger till skada.'],
+['Forge: fuse dual cards, socket gems (+2), enchant with runes (+3).','Forja: funda cartas duplas, encaixe gemas (+2), encante com runas (+3).','Forja: fusiona cartas duales, engasta gemas (+2), encanta con runas (+3).','Кузница: сливай двойные карты, вставляй самоцветы (+2), зачаровывай рунами (+3).','Forge : fusionne les cartes duales, sertis des gemmes (+2), enchante avec des runes (+3).','Schmiede: verschmelze Dual-Karten, setze Edelsteine ein (+2), verzaubere mit Runen (+3).','Forgia: fondi carte duali, incastra gemme (+2), incanta con rune (+3).','鍛冶：デュアルカード融合、宝石装着(+2)、ルーンで付与(+3)。','대장간: 듀얼 카드 융합, 보석 장착(+2), 룬 마법(+3).','锻造：融合双卡，镶嵌宝石(+2)，符文附魔(+3)。','الحدادة: ادمج البطاقات المزدوجة، ركّب الجواهر (+2)، اسحر بالرونات (+3).','भट्ठी: दोहरे कार्ड मिलाएँ, रत्न लगाएँ (+2), रून से जादू (+3).','Demirhane: ikili kartları birleştir, mücevher tak (+2), rünle büyüle (+3).','Kuźnia: łącz karty dualne, osadzaj klejnoty (+2), zaklinaj runami (+3).','Smederij: fuseer duale kaarten, zet edelstenen (+2), betover met runen (+3).','Smedja: smält dubbelkort, sätt ädelstenar (+2), förtrolla med runor (+3).'],
+['Shop, gold envelopes, online and sigil — rewards everywhere.','Loja, envelopes dourados, online e sigilo — recompensas em tudo.','Tienda, sobres dorados, en línea y sigilo: recompensas en todo.','Магазин, золотые конверты, онлайн и сигил — награды везде.','Boutique, enveloppes dorées, en ligne et sigil — récompenses partout.','Shop, goldene Umschläge, online und Sigil — Belohnungen überall.','Negozio, buste dorate, online e sigillo: ricompense ovunque.','ショップ、金の封筒、オンライン、シジル—報酬 everywhere。','상점, 황금 봉투, 온라인, 시길 — everywhere 보상.','商店、金信封、在线与印记——处处有奖励。','متجر، مظاريف ذهبية، متصل وختم — مكافآت في كل مكان.','दुकान, सुनहरे लिफाफे, ऑनलाइन और सिगिल — हर जगह पुरस्कार।','Mağaza, altın zarflar, çevrimiçi ve mühür — her yerde ödül.','Sklep, złote koperty, online i sygil — nagrody wszędzie.','Winkel, gouden enveloppen, online en sigil — overal beloningen.','Butik, guldkuvert, online och sigil — belöningar överallt.'],
+];
+const I18N={};LANG_ORDER.forEach((l,i)=>{I18N[l]={};I18N_ROWS.forEach(r=>{if(r[i+1])I18N[l][r[0]]=r[i+1]})});
+/* frases dentro de textos compostos (PT/ES/RU completos; demais europeias) */
+const I18N_PHRASES={
+pt:[['CREDIT READY: buy','CRÉDITO PRONTO: compre'],['in CARDS','em CARTAS'],['you have','você tem'],['WEDDING BOOST','BOOST DE CASAMENTO'],['UPGRADE','EVOLUIR'],['COST','CUSTO'],['Cost','Custo'],['You have','Você tem'],['Reward','Recompensa'],['Ready: tap','Pronto: toque'],['below','abaixo'],['Player','Jogador'],['credits to go','créditos faltando'],['battle damage','de dano de batalha'],['credits','créditos'],['CREDITS','CRÉDITOS'],['taps','toques'],['tap','toque'],['Missing','Faltam'],['Next gain','Próximo ganho'],['next Boost in','próximo Boost em'],['Boost in','Boost em'],['Taps','Toques'],['marry','case com'],['MARRY HER','CASAR COM ELA'],['OPEN IN ALBUM','ABRIR NO ÁLBUM'],['IN ALBUM','NO ÁLBUM'],['FLIP','VIRAR'],['EXIT STATUS','SAIR DO STATUS'],['STATUS','STATUS'],['NEW BATTLE — PLAY AGAIN','NOVA BATALHA — JOGAR DE NOVO'],['PASS','PASSAR'],['BOARD ATTACK','ATAQUE DO TABULEIRO'],['FUSION','FUSÃO'],['GEMS','GEMAS'],['ENCHANT','ENCANTAR'],['OPEN ENVELOPE','ABRIR ENVELOPE'],['BUY 1 ENVELOPE','COMPRAR 1 ENVELOPE'],['STARS SHOP — PAY TO ACCELERATE','LOJA STARS — PAGUE PARA ACELERAR'],['NEXT PURCHASES — STATUS','PRÓXIMAS COMPRAS — STATUS'],['Saved','Salvo'],['FIRST','PRIMEIRO'],['ACTIVE','ATIVO'],['for 30s — TAP!','por 30s — TOQUE!'],['GOLD ENVELOPES — OPEN & WIN','ENVELOPES DOURADOS — ABRA E GANHE'],['GOLD ENVELOPE','ENVELOPE DOURADO'],['CARD CATALOG — ALL CATEGORIES','CATÁLOGO DE CARTAS — TODAS AS CATEGORIAS'],['YOUR HAND','SUA MÃO'],['RIVAL','RIVAL'],['THE DICE DECIDES BOTH ATTACKS','O DADO DECIDE OS DOIS ATAQUES'],['ROLLING…','ROLANDO…'],['POWER','PODER'],['SUIT:','NAIPE:'],['FUSION:','FUSÃO:'],['all catalog cards owned','todas as cartas do catálogo são suas'],['Need','Precisa de'],['more Boost','Boost a mais'],['Heart TAP to next','Heart TAP para o próximo'],['BUY — NEED','COMPRAR — FALTAM'],['MORE','A MAIS'],['TAP SIGIL — 25 TAPS','SIGILO — 25 TOQUES'],['TAP THE SIGIL','TOQUE O SIGILO'],['MULTIPLAYER & AUCTION','MULTIJOGADOR E LEILÃO'],['QUEUE MULTIPLAYER','FILA MULTIJOGADOR'],['ROLL SERVER DICE','ROLAR DADO DO SERVIDOR'],['BID ON DUPLICATE','LANCE EM DUPLICADA']],
+es:[['CREDIT READY: buy','CRÉDITO LISTO: compra'],['in CARDS','en CARTAS'],['you have','tienes'],['WEDDING BOOST','BOOST DE BODA'],['UPGRADE','MEJORAR'],['COST','COSTE'],['Cost','Coste'],['You have','Tienes'],['Reward','Recompensa'],['Ready: tap','Listo: toca'],['below','abajo'],['Player','Jugador'],['credits to go','créditos faltantes'],['battle damage','de daño de batalla'],['credits','créditos'],['CREDITS','CRÉDITOS'],['taps','toques'],['tap','toque'],['Missing','Faltan'],['Next gain','Próxima ganancia'],['next Boost in','próximo Boost en'],['Boost in','Boost en'],['Taps','Toques'],['marry','cásate con'],['MARRY HER','CÁSATE CON ELLA'],['OPEN IN ALBUM','ABRIR EN ÁLBUM'],['IN ALBUM','EN ÁLBUM'],['FLIP','GIRAR'],['EXIT STATUS','SALIR DEL ESTADO'],['STATUS','ESTADO'],['NEW BATTLE — PLAY AGAIN','NUEVA BATALLA — OTRA VEZ'],['PASS','PASAR'],['BOARD ATTACK','ATAQUE DEL TABLERO'],['FUSION','FUSIÓN'],['GEMS','GEMAS'],['ENCHANT','ENCANTAR'],['OPEN ENVELOPE','ABRIR SOBRE'],['BUY 1 ENVELOPE','COMPRAR 1 SOBRE'],['STARS SHOP — PAY TO ACCELERATE','TIENDA STARS — PAGA PARA ACELERAR'],['NEXT PURCHASES — STATUS','PRÓXIMAS COMPRAS — ESTADO'],['Saved','Guardado'],['FIRST','PRIMERO'],['ACTIVE','ACTIVO'],['for 30s — TAP!','por 30s — ¡TOCA!'],['GOLD ENVELOPES — OPEN & WIN','SOBRES DORADOS — ABRE Y GANA'],['GOLD ENVELOPE','SOBRE DORADO'],['CARD CATALOG — ALL CATEGORIES','CATÁLOGO DE CARTAS — TODAS LAS CATEGORÍAS'],['YOUR HAND','TU MANO'],['THE DICE DECIDES BOTH ATTACKS','EL DADO DECIDE AMBOS ATAQUES'],['ROLLING…','RODANDO…'],['POWER','PODER'],['SUIT:','PALO:'],['FUSION:','FUSIÓN:'],['all catalog cards owned','todas las cartas del catálogo son tuyas'],['Need','Necesitas'],['more Boost','Boost más'],['Heart TAP to next','Heart TAP para el próximo'],['BUY — NEED','COMPRAR — FALTAN'],['MORE','MÁS'],['TAP SIGIL — 25 TAPS','SIGILO — 25 TOQUES'],['TAP THE SIGIL','TOCA EL SIGILO'],['MULTIPLAYER & AUCTION','MULTIJUGADOR Y SUBASTA'],['QUEUE MULTIPLAYER','COLA MULTIJUGADOR'],['ROLL SERVER DICE','TIRAR DADO DEL SERVIDOR'],['BID ON DUPLICATE','PUJAR POR DUPLICADA']],
+ru:[['CREDIT READY: buy','КРЕДИТ ГОТОВ: купи'],['in CARDS','в КАРТАХ'],['you have','у вас'],['WEDDING BOOST','СВАДЕБНЫЙ БУСТ'],['UPGRADE','УЛУЧШИТЬ'],['COST','ЦЕНА'],['Cost','Цена'],['You have','У вас'],['Reward','Награда'],['Ready: tap','Готово: нажми'],['below','ниже'],['Player','Игрок'],['credits to go','кредитов осталось'],['battle damage','к урону в бою'],['credits','кредитов'],['CREDITS','КРЕДИТОВ'],['taps','нажатий'],['tap','нажатие'],['Missing','Не хватает'],['Next gain','Следующий доход'],['next Boost in','следующий Boost через'],['Boost in','Boost через'],['Taps','Нажатий'],['marry','женись на'],['MARRY HER','ЖЕНИТЬСЯ НА НЕЙ'],['OPEN IN ALBUM','ОТКРЫТЬ В АЛЬБОМЕ'],['IN ALBUM','В АЛЬБОМЕ'],['FLIP','ПЕРЕВЕРНУТЬ'],['EXIT STATUS','ВЫЙТИ ИЗ СТАТУСА'],['STATUS','СТАТУС'],['NEW BATTLE — PLAY AGAIN','НОВАЯ БИТВА — ЕЩЁ РАЗ'],['PASS','ПРОПУСТИТЬ'],['BOARD ATTACK','АТАКА ДОСКИ'],['FUSION','СЛИЯНИЕ'],['GEMS','САМОЦВЕТЫ'],['ENCHANT','ЗАЧАРОВАТЬ'],['OPEN ENVELOPE','ОТКРЫТЬ КОНВЕРТ'],['BUY 1 ENVELOPE','КУПИТЬ 1 КОНВЕРТ'],['STARS SHOP — PAY TO ACCELERATE','МАГАЗИН STARS — ПЛАТИ, ЧТОБЫ УСКОРИТЬ'],['NEXT PURCHASES — STATUS','СЛЕДУЮЩИЕ ПОКУПКИ — СТАТУС'],['Saved','Сохранено'],['FIRST','СНАЧАЛА'],['ACTIVE','АКТИВЕН'],['for 30s — TAP!','на 30с — НАЖМИ!'],['GOLD ENVELOPES — OPEN & WIN','ЗОЛОТЫЕ КОНВЕРТЫ — ОТКРОЙ И ВЫИГРАЙ'],['GOLD ENVELOPE','ЗОЛОТОЙ КОНВЕРТ'],['CARD CATALOG — ALL CATEGORIES','КАТАЛОГ КАРТ — ВСЕ КАТЕГОРИИ'],['YOUR HAND','ВАША РУКА'],['RIVAL','СОПЕРНИК'],['THE DICE DECIDES BOTH ATTACKS','КУБИК РЕШАЕТ ОБЕ АТАКИ'],['ROLLING…','БРОСАЕМ…'],['POWER','СИЛА'],['SUIT:','МАСТЬ:'],['FUSION:','СЛИЯНИЕ:'],['all catalog cards owned','все карты каталога ваши'],['Need','Нужно'],['more Boost','Boost ещё'],['Heart TAP to next','Heart TAP до следующего'],['BUY — NEED','КУПИТЬ — НЕ ХВАТАЕТ'],['MORE','ЕЩЁ'],['TAP SIGIL — 25 TAPS','СИГИЛ — 25 НАЖАТИЙ'],['TAP THE SIGIL','НАЖМИ СИГИЛ'],['MULTIPLAYER & AUCTION','МУЛЬТИПЛЕЕР И АУКЦИОН'],['QUEUE MULTIPLAYER','ОЧЕРЕДЬ МУЛЬТИПЛЕЕРА'],['ROLL SERVER DICE','БРОСИТЬ КУБИК СЕРВЕРА'],['BID ON DUPLICATE','СТАВКА НА ДУБЛЬ']],
+fr:[['credits','crédits'],['CREDITS','CRÉDITS'],['taps','touches'],['UPGRADE','AMÉLIORER'],['COST','COÛT'],['Saved','Enregistré'],['NEXT CARD','CARTE SUIVANTE'],['CREDIT READY: buy','CRÉDIT PRÊT : achète'],['in CARDS','dans CARTES'],['you have','tu as']],
+de:[['credits','Credits'],['taps','Tipps'],['UPGRADE','VERBESSERN'],['COST','KOSTEN'],['Saved','Gespeichert'],['CREDIT READY: buy','CREDIT BEREIT: kaufe'],['in CARDS','in KARTEN'],['you have','du hast']],
+it:[['credits','crediti'],['CREDITS','CREDITI'],['taps','tocchi'],['UPGRADE','MIGLIORA'],['COST','COSTO'],['Saved','Salvato'],['CREDIT READY: buy','CREDITO PRONTO: compra'],['in CARDS','in CARTE'],['you have','hai']],
+tr:[['credits','kredi'],['CREDITS','KREDİ'],['taps','dokunuş'],['UPGRADE','YÜKSELT'],['COST','BEDEL'],['Saved','Kaydedildi']],
+pl:[['credits','kredytów'],['CREDITS','KREDYTÓW'],['taps','dotknięć'],['UPGRADE','ULEPSZ'],['COST','KOSZT'],['Saved','Zapisano']],
+nl:[['credits','credits'],['taps','tikken'],['UPGRADE','UPGRADE'],['COST','KOSTEN'],['Saved','Opgeslagen']],
+sv:[['credits','credits'],['taps','tryck'],['UPGRADE','UPPGRADERA'],['COST','KOSTNAD'],['Saved','Sparat']]};
+function tr(s){if(typeof s!=='string'||lang==='en')return s;
+ if(LANG_CODES.map(c=>c.toUpperCase()).includes(s)||s==='>'||s==='UID-000')return s;
+ const d=I18N[lang];if(d&&d[s])return d[s];
+ let out=s;const ph=(I18N_PHRASES[lang]||[]).slice().sort((a,b)=>b[0].length-a[0].length);
+ for(const [a,b] of ph)out=out.split(a).join(b);
+ if(d)for(const k of Object.keys(d).sort((a,b)=>b.length-a.length))
+  if(k.length>=4&&out.includes(k))out=out.split(k).join(d[k]);
+ return out}
+
+function txt(s,x,y,size=16,color='#fff',align='center',weight=800){s=tr(s);
+ /* traducao longa (ES/RU) encolhe ate caber na tela, sem vazar borda */
+ ctx.font=`${weight} ${size}px system-ui,sans-serif`;
+ if(align==='center')while(size>7&&ctx.measureText(s).width>W-14){size-=.5;ctx.font=`${weight} ${size}px system-ui,sans-serif`}
+ ctx.textAlign=align;ctx.textBaseline='middle';
  ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillText(s,x,y+1.5);ctx.fillStyle=color;ctx.fillText(s,x,y)}
 /* prerendered backdrop: approved fundo cover + dark veil, one draw per frame */
 function drawBackdrop(){const key=scene+'/'+W+'x'+H+'/'+DPR;
@@ -454,7 +533,7 @@ function drawRewardToast(){if(rewardToastT<=0)return;rewardToastT-=DT;
  ctx.save();ctx.globalAlpha=a;ctx.translate(W/2,132);ctx.scale(pop,pop);
  rr(-Math.min(W/2-14,300),-24,Math.min(W-28,600),48,16,'rgba(20,12,2,.92)','#ffd700',2.5);
  let fs=15;ctx.font=`900 ${fs}px system-ui,sans-serif`;
- while(fs>9&&ctx.measureText(rewardToast).width>Math.min(W-52,576))fs-=.5;
+ while(fs>9&&ctx.measureText(tr(rewardToast)).width>Math.min(W-52,576))fs-=.5;
  txt(rewardToast,0,1,fs,'#ffe98a','center',900);ctx.restore()}
 function drawEnvelopeOverlay(now){if(envAnim<=0)return;envAnim-=DT;
  const t=clamp(1-envAnim/(reduced?.4:1.6),0,1),cx=W/2,cy=H*.38;
@@ -550,39 +629,64 @@ function hud(){ /* TOPO FIXO: mesmo HUD em toda secao/tela, desenhado por ultimo
  const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.12:0;
  fit('heart',40,36,44*(1+kick),44*(1-kick),1,0,true);
  if(miniOn)txt('TAP',40,63,10,'#ffd700','center',900);
- txt('UID-000',74,27,W<380?17:21,'#ffd700','left',900);
+ const uidCx=Math.min(W*.30,150); /* UID-000 da esquerda para o centro */
+ txt('UID-000',uidCx,27,W<380?17:21,'#ffd700','center',900);
  const saved=saveStatus||'Saved \u2713';
- txt(W<400?`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 \u2713`:`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 ${saved}`,72,52,10,'#fff','left',900);
+ txt(W<400?`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 \u2713`:`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 ${saved}`,uidCx,52,9.5,'#fff','center',900);
  /* recursos nomeados: CREDITS compra cartas (sem icone de envelope);
     ENVELOPES e premio para abrir, nao e credito de compra */
- const rx=W-14;
+ const rx=W-16; /* dentro da borda direita, sem sobrepor */
  /* icone de credito = cartao 💳, ancorado na largura real do numero:
     nunca atras do saldo, nunca envelope/moeda junto do credito */
  const credNum=Math.floor(S.credits).toLocaleString(),credFs=W<380?15:19;
  ctx.font=`900 ${credFs}px system-ui,sans-serif`;
  const credW=ctx.measureText(credNum).width,labFs=W<380?8:9.5;
  ctx.font=`900 ${labFs}px system-ui,sans-serif`;
- const labW=ctx.measureText('CREDITS buy cards').width;
+ const labW=ctx.measureText(tr('CREDITS buy cards')).width;
  txt('\u{1F4B3}',rx-credW-14-labW,27,15,'#fff','right',900);
  txt('CREDITS buy cards',rx-credW-8,27,labFs,'#9be7ff','right',900);
  txt(credNum,rx,27,credFs,'#ffd700','right',900);
- const res=(cx,icon,val,label,color)=>{
-  /* envelope premio = ✉ limpo na barra; a arte grande com moedas
-     fica so na tela de abrir envelope, longe do credito */
-  if(icon==='envelopePrize')txt('\u2709',cx-16,47,16,'#ffd700','center',900);
-  else fit(icon,cx-16,47,17,17,.95,0,true);
-  txt(val,cx-6,48,11.5,color,'left',900);
-  txt(label,cx,65,W<380?7:8,'#cfcfcf','center',900)};
- res(W*.525,'x-forge-rune',''+(P?P.runes:0),'RUNES','#c792ff');
- res(W*.63,'envelopePrize',''+(P?P.envelopes:0),'ENVELOPES','#ffd700');
- res(W*.775,'energy',`${Math.floor(S.energy)}/${energyMax()}`,'ENERGY','#fff');
- res(W*.915,'heartIcon',`${S.heartTap}/100`,'HEART TAP','#ff9ec4')}
+ /* recursos em 4 faixas iguais ate W-14: valor alinhado a direita
+    dentro da faixa; o rosa HEART TAP nao passa mais da borda */
+ const resX0=Math.max(198,W*.46),resX1=W-14,resSlot=(resX1-resX0)/4;
+ const res=(i,icon,val,label,color)=>{
+  const sx=resX0+resSlot*i,cx=sx+resSlot/2;
+  if(icon==='envelopePrize')txt('\u2709',sx+9,47,15,'#ffd700','center',900);
+  else fit(icon,sx+9,47,15,15,.95,0,true);
+  let vfs=11;ctx.font=`900 ${vfs}px system-ui,sans-serif`;
+  while(vfs>8&&ctx.measureText(val).width>resSlot-21){vfs-=.5;ctx.font=`900 ${vfs}px system-ui,sans-serif`}
+  txt(val,sx+resSlot-3,48,vfs,color,'right',900);
+  let lfs=8;ctx.font=`900 ${lfs}px system-ui,sans-serif`;
+  while(lfs>6&&ctx.measureText(tr(label)).width>resSlot-2){lfs-=.5;ctx.font=`900 ${lfs}px system-ui,sans-serif`}
+  txt(label,cx,65,lfs,'#cfcfcf','center',900)};
+ res(0,'x-forge-rune',''+(P?P.runes:0),'RUNES','#c792ff');
+ res(1,'envelopePrize',''+(P?P.envelopes:0),'ENVELOPES','#ffd700');
+ res(2,'energy',`${Math.floor(S.energy)}/${energyMax()}`,'ENERGY','#fff');
+ res(3,'heartIcon',`${S.heartTap}/100`,'HEART TAP','#ff9ec4');
+ drawLangButtons()}
+/* botoes de lingua a direita, espacados: par atual (2 por vez) + '>'
+   que abre o leque para o proximo par BR/EN > ES/RU > FR/DE ... */
+function drawLangButtons(){
+ const pair=LANG_PAIRS[langPair],bw=40,bh=28,gap=6,x=W-52,y0=118;
+ if(langFan){ctx.save();ctx.strokeStyle='rgba(212,175,55,.55)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(x+bw/2,y0+bh+gap+bh/2,54,-1.15,1.15);ctx.stroke();ctx.restore()}
+ pair.forEach((code,i)=>{
+  const bx=x-(langFan?(i===0?7:13):0),by=y0+i*(bh+gap),sel=lang===code;
+  rr(bx,by,bw,bh,10,sel?'rgba(212,175,55,.92)':'rgba(5,5,12,.9)','#ffd700',sel?2.5:1.8);
+  txt(code.toUpperCase(),bx+bw/2,by+bh/2+1,13,sel?'#2a1a00':'#ffe98a','center',900);
+  buttons.push({id:'lang-'+code,x:bx,y:by,w:bw,h:bh})});
+ const gy=y0+2*(bh+gap);
+ rr(x,gy,bw,bh,10,'rgba(5,5,12,.9)','#ffd700',1.8);
+ txt('>',x+bw/2,gy+bh/2+1,16,'#ffd700','center',900);
+ buttons.push({id:'langFan',x,y:gy,w:bw,h:bh})}
 const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['duel','⚔ DUEL'],['battle','BATTLE'],['forge','FORGE'],['more','SHOP']];
 function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');const ti=ready('tabBar');if(ti){ctx.save();ctx.globalAlpha=.14;ctx.drawImage(ti,8,y,W-16,56);ctx.restore()}
  tabs.forEach((t,i)=>{const w=(W-16)/tabs.length,x=8+i*w;
   if(scene===t[0])rr(x+3,y+6,w-6,44,14,'rgba(212,175,55,.32)','#ffd700');
   const nb=scene===t[0]&&!reduced?Math.sin(performance.now()/360)*1.8:0;
-  txt(t[1],x+w/2,y+28+nb,W<460?9.5:11,scene===t[0]?'#ffd700':'#ddd')})}
+  let nfs=W<460?9.5:11;ctx.font=`800 ${nfs}px system-ui,sans-serif`;
+  while(nfs>6.5&&ctx.measureText(tr(t[1])).width>w-4){nfs-=.5;ctx.font=`800 ${nfs}px system-ui,sans-serif`}
+  txt(t[1],x+w/2,y+28+nb,nfs,scene===t[0]?'#ffd700':'#ddd')})}
 let heartBox={x:0,y:0,w:0,h:0};const buttons=[];
 function button(id,label,x,y,w,h,size=14){buttons.push({id,x,y,w,h});
  const press=S.btnPress===id?clamp(1-(performance.now()-S.btnPressT)/180,0,1):0;
@@ -598,7 +702,7 @@ function button(id,label,x,y,w,h,size=14){buttons.push({id,x,y,w,h});
  else rr(x,y,w,h,14,'rgba(90,64,8,.92)','#ffd700',2);
  if(press>0){ctx.globalAlpha=press*.35;rr(x,y,w,h,14,'#fff',null);ctx.globalAlpha=1}
  let fs=size;ctx.font=`900 ${fs}px system-ui,sans-serif`;
- while(fs>8.5&&ctx.measureText(label).width>w-66){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
+ while(fs>8.5&&ctx.measureText(tr(label)).width>w-66){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
  txt(label,cx,cy,fs,'#2a1a00','center',900);ctx.restore()}
 function statusBar(x,y,w,h,frac,label,color='#ff5f8f'){
  frac=clamp(frac,0,1);rr(x,y,w,h,h/2,'rgba(2,2,8,.88)','#d4af37',2);
@@ -766,7 +870,7 @@ function drawZoom(now){if(!zoom)return;
    lines.push('Player LV '+S.level+' • Boost '+S.boost);
   }
   lines.forEach((ln,i)=>{let fs=13;ctx.font=`800 ${fs}px system-ui,sans-serif`;
-   while(fs>9.5&&ctx.measureText(ln).width>W-52){fs-=.5;ctx.font=`800 ${fs}px system-ui,sans-serif`}
+   while(fs>9.5&&ctx.measureText(tr(ln)).width>W-52){fs-=.5;ctx.font=`800 ${fs}px system-ui,sans-serif`}
    txt(ln,W/2,py+22+i*((ph-36)/Math.max(1,lines.length)),fs,i===0?(ln.startsWith('LOCKED')?'#ff9ec4':'#7dffb0'):'#fff','center',800)});
  }else{
   const h=Math.min(H-290,540),w=h*.5625,cx=W/2,cy=104+h/2;
@@ -1082,7 +1186,7 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;goal();
  const next=gi<14?GRADES[gi+1]:null;
  {const evTxt=next?`Evolve: LV ${lv}→${lv+1} ${next[0]} ${next[1]} • cost ${Math.max(1,lv)} Boost • you have ${S.boost} • +1 damage`
    :'000 MAX GRADE reached';let efs=12.5;ctx.font=`800 ${efs}px system-ui,sans-serif`;
-  while(efs>9&&ctx.measureText(evTxt).width>W-24){efs-=.5;ctx.font=`800 ${efs}px system-ui,sans-serif`}
+  while(efs>9&&ctx.measureText(tr(evTxt)).width>W-24){efs-=.5;ctx.font=`800 ${efs}px system-ui,sans-serif`}
   txt(evTxt,cx,y+h+22,efs,'#ffe98a')}
  const lw2=(W-32)/15;
  GRADES.forEach((g,i)=>{const gx=16+i*lw2;
@@ -1467,7 +1571,7 @@ function drawForge(now){
   gems:'ANVIL: socket a gem into the card — each gem +2 battle damage',
   enchant:'ANVIL RITUAL: enchant the card — +3 battle damage + mist'};
  let pfs=12.5;ctx.font=`900 ${pfs}px system-ui,sans-serif`;
- while(pfs>9&&ctx.measureText(PURPOSE[forgePanel]).width>W-28)pfs-=.5;
+ while(pfs>9&&ctx.measureText(tr(PURPOSE[forgePanel])).width>W-28)pfs-=.5;
  rr(12,138,W-24,26,13,'rgba(4,2,12,.72)','#d4af37');txt(PURPOSE[forgePanel],W/2,151,pfs,'#ffe98a','center',900);
  if(forgePanel==='fusion'){
   const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
@@ -1664,7 +1768,7 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
      :/boost/i.test(it[0])?'Heart Boost: evolve cards faster':'Acceleration only — never final cards');
    txt(it[0],92,y+18,14,'#fff','left');
    {let bt=benefit;ctx.font='800 10.5px system-ui,sans-serif';
-    while(bt.length>4&&ctx.measureText(bt).width>W-212)bt=bt.slice(0,-2);
+    while(bt.length>4&&ctx.measureText(tr(bt)).width>W-212)bt=bt.slice(0,-2);
     txt(bt===benefit?bt:bt.trimEnd()+'…',92,y+38,10.5,'#ccc','left')}
    txt(it[1],92,y+55,13,'#ffd700','left');
    button('buy'+i,'BUY ⭐',W-112,y+13,76,40,13)});
@@ -1677,7 +1781,7 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
    panel(20,sy,W-40,144);
    const fitLine=(s,y,size,color,weight)=>{let fs=size;
     ctx.font=`${weight||800} ${fs}px system-ui,sans-serif`;
-    while(fs>8.5&&ctx.measureText(s).width>W-56){fs-=.5;
+    while(fs>8.5&&ctx.measureText(tr(s)).width>W-56){fs-=.5;
      ctx.font=`${weight||800} ${fs}px system-ui,sans-serif`}
     txt(s,W/2,y,fs,color,'center',weight||800)};
    fitLine('🛒 NEXT PURCHASES — STATUS',sy+18,13,'#9be7ff',900);
@@ -1750,7 +1854,7 @@ function drawHelp(){if(!helpOpen)return;
  const x=(W-pw)/2,y=Math.max(88,(H-ph)/2-20);
  panel(x,y,pw,ph);glowBorder(performance.now(),x,y,pw,ph,18);
  txt(lines[0],W/2,y+30,17,'#ffd700','center',900);
- lines.slice(1).forEach((ln,i)=>{let fs=13;ctx.font=`800 ${fs}px system-ui,sans-serif`;while(fs>9&&ctx.measureText(ln).width>pw-30)fs-=.5;txt(ln,W/2,y+68+i*30,fs,'#fff')});
+ lines.slice(1).forEach((ln,i)=>{let fs=13;ctx.font=`800 ${fs}px system-ui,sans-serif`;while(fs>9&&ctx.measureText(tr(ln)).width>pw-30)fs-=.5;txt(ln,W/2,y+68+i*30,fs,'#fff')});
  button('helpClose','CLOSE ✕',W/2-90,y+ph-52,180,42,14)}
 
 /* ---- INVENTORY: todas as cartas e gemas do jogador, achavel ---- */
@@ -1810,7 +1914,7 @@ function drawInventory(now){if(!invOpen)return;
  /* 3 linhas do rodape ancoradas acima dos botoes: nada atras de PAGE/CLOSE */
  const gy=btnY-38;
  const fitTxt=(str,yy,size,color)=>{let fs=size;ctx.font=`900 ${fs}px system-ui,sans-serif`;
-  while(fs>7&&ctx.measureText(str).width>pw-24)fs-=.5;txt(str,W/2,yy,fs,color,'center',900)};
+  while(fs>7&&ctx.measureText(tr(str)).width>pw-24)fs-=.5;txt(str,W/2,yy,fs,color,'center',900)};
  fitTxt(catDetail?catDetail:`${catSel}: ${list.length} cards • page ${catPage+1}/${pages}`,gy,11,'#9be7ff');
  const fusedNames=(P.fusedCards||[]).map(c=>{const a=BRIDES.find(b=>b.id===c.a),b=BRIDES.find(b=>b.id===c.b);return (a?a.name:c.a)+' × '+(b?b.name:c.b)});
  fitTxt(`Boost ${S.boost} • gems ${S.gems.map(gm=>gm.n+' '+gemCount(gm.type)).join(' • ')}`,gy+15,9.5,'#ffe98a');
@@ -1868,7 +1972,7 @@ requestAnimationFrame(frame);bootPlayer();loadShop();
  if(q.get('flip')){S.flip=1;S.flipTarget=1;S.logoPresent=1}
  if(q.get('card'))S.albumCard=clamp(+q.get('card')||0,0,BRIDES.length-1)}
 let lastTap=0;
-function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='useBoost')useBoost();
+function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='langFan'){langPair=(langPair+1)%LANG_PAIRS.length;langFan=true;sfx('tap')}else if(id.startsWith('lang-')){setLang(id.slice(5));sfx('magic')}else if(id==='useBoost')useBoost();
  else if(id==='marry'){if(brideUnlocked(BRIDES[S.brideIdx])){S.albumCard=S.brideIdx;scene='album'}else marry()}
  else if(id==='bridePrev'){S.brideIdx=(S.brideIdx+BRIDES.length-1)%BRIDES.length;S.flip=0;S.flipTarget=0;S.flipT=1}
  else if(id==='brideNext'){S.brideIdx=(S.brideIdx+1)%BRIDES.length;S.flip=0;S.flipTarget=0;S.flipT=1}
@@ -1933,6 +2037,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
  if(gate!=='ready'){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(b&&b.id==='openTelegram'){location.href=TELEGRAM_URL;return}
   if(b&&b.id==='retryBoot'){gate='loading';bootPlayer()}return}
+ {const lb=[...buttons].reverse().find(b=>(b.id==='langFan'||b.id.startsWith('lang-'))&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);  if(lb){handleButton(lb.id);return}}
  if(scene!=='tap'&&!zoom&&!invOpen&&!helpOpen&&x>=miniTapBox.x&&x<=miniTapBox.x+miniTapBox.w&&y>=miniTapBox.y&&y<=miniTapBox.y+miniTapBox.h){tapHeart(x,y);return}
  if(helpOpen){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(b&&b.id==='helpClose')endTutorial();return}
@@ -1976,7 +2081,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
