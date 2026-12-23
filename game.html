@@ -556,13 +556,25 @@ function hud(){ /* TOPO FIXO: mesmo HUD em toda secao/tela, desenhado por ultimo
  /* recursos nomeados: CREDITS compra cartas (sem icone de envelope);
     ENVELOPES e premio para abrir, nao e credito de compra */
  const rx=W-14;
- txt('\u{1F4B3} CREDITS buy cards',rx-86,27,W<380?8:9.5,'#9be7ff','right',900);
- txt(Math.floor(S.credits).toLocaleString(),rx,27,W<380?15:19,'#ffd700','right',900);
- const res=(cx,icon,val,label,color)=>{fit(icon,cx-16,47,17,17,.95,0,true);
+ /* icone de credito = cartao 💳, ancorado na largura real do numero:
+    nunca atras do saldo, nunca envelope/moeda junto do credito */
+ const credNum=Math.floor(S.credits).toLocaleString(),credFs=W<380?15:19;
+ ctx.font=`900 ${credFs}px system-ui,sans-serif`;
+ const credW=ctx.measureText(credNum).width,labFs=W<380?8:9.5;
+ ctx.font=`900 ${labFs}px system-ui,sans-serif`;
+ const labW=ctx.measureText('CREDITS buy cards').width;
+ txt('\u{1F4B3}',rx-credW-14-labW,27,15,'#fff','right',900);
+ txt('CREDITS buy cards',rx-credW-8,27,labFs,'#9be7ff','right',900);
+ txt(credNum,rx,27,credFs,'#ffd700','right',900);
+ const res=(cx,icon,val,label,color)=>{
+  /* envelope premio = ✉ limpo na barra; a arte grande com moedas
+     fica so na tela de abrir envelope, longe do credito */
+  if(icon==='envelopePrize')txt('\u2709',cx-16,47,16,'#ffd700','center',900);
+  else fit(icon,cx-16,47,17,17,.95,0,true);
   txt(val,cx-6,48,11.5,color,'left',900);
   txt(label,cx,65,W<380?7:8,'#cfcfcf','center',900)};
  res(W*.525,'x-forge-rune',''+(P?P.runes:0),'RUNES','#c792ff');
- res(W*.63,'envelope',''+(P?P.envelopes:0),'ENVELOPES','#ffd700');
+ res(W*.63,'envelopePrize',''+(P?P.envelopes:0),'ENVELOPES','#ffd700');
  res(W*.775,'energy',`${Math.floor(S.energy)}/${energyMax()}`,'ENERGY','#fff');
  res(W*.915,'heartIcon',`${S.heartTap}/100`,'HEART TAP','#ff9ec4')}
 const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['duel','⚔ DUEL'],['battle','BATTLE'],['forge','FORGE'],['more','SHOP']];
