@@ -8,17 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Criar ZIP HTML5 com index.html na raiz
+      - name: Criar ZIP e miniatura
         run: |
-          ls -la
           mkdir -p pacote
           cp index.html pacote/
           for item in assets game.js config.js style.css; do if [ -e "$item" ]; then cp -r "$item" pacote/; fi; done
           cd pacote && zip -r ../uid000-html5.zip . && cd ..
-          unzip -l uid000-html5.zip | head -50
-          ls -lh uid000-html5.zip
-      - name: Publicar ZIP para download
+          python3 -m pip install -q pillow
+          python3 -c "from PIL import Image,ImageDraw,ImageFont; im=Image.open('assets/bg-album.webp').convert('RGB'); im.thumbnail((1600,1600)); w,h=im.size; crop=im.crop((0,max(0,(h-w*9//16)//2),w,max(0,(h-w*9//16)//2)+w*9//16)).resize((1280,720)); d=ImageDraw.Draw(crop); d.rectangle([0,560,1280,720],fill=(20,10,30)); d.text((40,590),'UID-000: Tap to Married',fill=(255,255,255)); d.text((40,650),'TEST BUILD - Free HTML5',fill=(255,210,80)); crop.save('thumbnail.png')"
+          ls -lh uid000-html5.zip thumbnail.png
+      - name: Publicar para download
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create html5-gamejolt uid000-html5.zip --repo gianfnaves/uid000-tap-game --title "UID-000 HTML5 (Game Jolt)" --notes "HTML5 package with index.html at root for Game Jolt upload. Free." || gh release upload html5-gamejolt uid000-html5.zip --repo gianfnaves/uid000-tap-game --clobber
+          gh release upload html5-gamejolt uid000-html5.zip thumbnail.png --repo gianfnaves/uid000-tap-game --clobber
