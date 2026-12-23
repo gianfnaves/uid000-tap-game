@@ -291,7 +291,18 @@ function drawCompleteCard(bride,cx,cy,w,h,now,alpha=1,noBob=false,lockMark=true)
    const gl=gs*.52;ctx.moveTo(gx+Math.cos(ga)*gl,gy+Math.sin(ga)*gl);
    ctx.lineTo(gx-Math.cos(ga)*gl,gy-Math.sin(ga)*gl);ctx.stroke();ctx.restore()}}
  if(w>=120){txt(bride.name,cx,cy+h*.305,Math.max(12,w*.11),'#ffd700','center',900);
-  txt('LV '+lv+' • GRADE '+GRADES[gi][0]+' '+GRADES[gi][1]+(ench?' ✨':''),cx,cy+h*.385,Math.max(9,w*.075),'#fff')}
+  /* LV/GRADE centrado com 50% do tamanho anterior, sem sair da carta;
+     status na parte de baixo: Power, gemas, encantamento, naipe e fusao. */
+  const lvSize=Math.max(9,w*.075)/2;
+  txt('LV '+lv+' • GRADE '+GRADES[gi][0]+' '+GRADES[gi][1]+(ench?' ✨':''),cx,cy+h*.355,lvSize,'#fff','center',900);
+  const gemN=slots.filter(Boolean).length;
+  const power=6+lv+gemN*2+(ench?3:0);
+  const suit=(P&&P.cardSuits&&P.cardSuits[bride.id])||null;
+  const suitLabel=suit?({heart:'♥ HEART',gold:'♦ GOLD',sword:'♠ SWORD',tool:'🛠 TOOL'}[suit]||String(suit).toUpperCase()):'NONE';
+  const fused=(P&&P.fusedCards||[]).find(c=>c.a===bride.id||c.b===bride.id);
+  const partner=fused?BRIDES.find(b=>b.id===(fused.a===bride.id?fused.b:fused.a)):null;
+  txt('⚔ POWER '+power+' • 💎 '+gemN+'/5 • ✨ '+(ench?'+3':'NONE'),cx,cy+h*.395,lvSize,'#9be7ff','center',900);
+  txt('SUIT: '+suitLabel+' • FUSION: '+(partner?'YES × '+partner.name.toUpperCase():'NO'),cx,cy+h*.435,lvSize,'#ffe98a','center',900)}
  else if(w>=56)txt(bride.name+' LV'+lv+' '+GRADES[gi][0],cx,cy+h*.38,9.5,'#ffd700','center',900)
  ctx.restore();
  if(lockMark&&P&&!brideUnlocked(bride))drawLockedOverlay(cx,cy,w,h);
