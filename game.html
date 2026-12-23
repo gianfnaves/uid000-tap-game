@@ -1060,7 +1060,20 @@ function drawBoostOverlay(now){if(S.boostAnim<=0){S.boostAnim=0;return}
 function drawTap(now){drawBackdrop();buttons.length=0;goal();
  xfit('ui-heart-gold-tap-plaque',W/2,H*.36,300,300,.32,0,true);
  xfit('heart',W-34,104,42,42,.9,Math.sin(now/500)*.1,true);
- xfit(rot(['ligas','selos','sigil-heart','sigil-left','sigil-right'],now,2600),34,104,46,46,.92,0,true);
+ /* esquerda abaixo da barra: acao util, nao icone solto (Giancarlo 22/12):
+    coracao preto BOOST (mesma acao do botao UPGRADE) + envelope
+    (abre a tela de envelopes). Contagem visivel nos dois. */
+ {const bcost=Math.max(1,brideLv(BRIDES[S.albumCard])),bReady=brideUnlocked(BRIDES[S.albumCard])&&S.boost>=bcost;
+  const bp=bReady&&!reduced?1+Math.sin(now/280)*.06:1;
+  rr(8,84,50,54,14,'rgba(5,5,12,.9)',bReady?'#ffd700':'#8a6d1f',bReady?2.5:1.6);
+  fit('heart',33,105,36*bp,36*bp,1,0,true);
+  txt('BOOST '+S.boost,33,131,8.5,bReady?'#ffd700':'#ffe98a','center',900);
+  buttons.push({id:'useBoost',x:8,y:84,w:50,h:54});
+  const envN=P?P.envelopes:0,ep=envN>0&&!reduced?1+Math.sin(now/340)*.06:1;
+  rr(8,144,50,54,14,'rgba(5,5,12,.9)',envN>0?'#ffd700':'#8a6d1f',envN>0?2.5:1.6);
+  xfit('envelope',33,165,38*ep,30*ep,.98,0,true);
+  txt('✉ '+envN,33,191,9,envN>0?'#ffd700':'#ffe98a','center',900);
+  buttons.push({id:'goEnvelopes',x:8,y:144,w:50,h:54})}
  const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.13:0;
  S.heartKick=Math.max(0,S.heartKick-2.7*DT);
  const beat=reduced?0:Math.pow(Math.max(0,Math.sin(now/310)),3)*.045
@@ -2122,6 +2135,8 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
  if(y>H-64){const ns=tabs[Math.min(tabs.length-1,Math.floor(x/(W/tabs.length)))][0];
   if(ns!==scene){scene=ns;S.sceneAnim=reduced?1:0;sfx('tap')}
   if(scene==='album'&&S.flipTarget)S.logoPresent=0;return}
+ if(scene==='tap'&&x<62&&y>=84&&y<=198){const lb=[...buttons].reverse().find(b=>b.x<62&&(b.id==='useBoost'||b.id==='goEnvelopes')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+  if(lb){handleButton(lb.id);return}}
  if(scene==='tap'&&y>86&&y<H-392&&x>14&&x<W-14){tapHeart(x,y);return}
  const b=[...buttons].reverse().find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
  if(b){handleButton(b.id);return}
