@@ -553,18 +553,18 @@ function hud(){ /* TOPO FIXO: mesmo HUD em toda secao/tela, desenhado por ultimo
  txt('UID-000',74,27,W<380?17:21,'#ffd700','left',900);
  const saved=saveStatus||'Saved \u2713';
  txt(W<400?`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 \u2713`:`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 ${saved}`,72,52,10,'#fff','left',900);
- /* recursos a direita, como no print: creditos, runas, envelopes, energia, Heart TAP */
+ /* recursos nomeados: CREDITS compra cartas (sem icone de envelope);
+    ENVELOPES e premio para abrir, nao e credito de compra */
  const rx=W-14;
- fit('envelope',rx-118,27,30,24,1,0,false);
- txt(Math.floor(S.credits).toLocaleString(),rx,27,W<380?16:20,'#ffd700','right',900);
- xfit('forge-rune',rx-188,55,18,18,.95,0,true);
- txt(''+(P?P.runes:0),rx-178,55,12,'#c792ff','left',900);
- fit('envelope',rx-150,55,20,16,1,0,false);
- txt(''+(P?P.envelopes:0),rx-138,55,12,'#ffd700','left',900);
- fit('energy',rx-112,55,18,18,1,0,true);
- txt(`${Math.floor(S.energy)}/${energyMax()}`,rx-102,55,11,'#fff','left',900);
- fit('heartIcon',rx-56,55,20,20,1,0,true);
- txt(`${S.heartTap}/100`,rx,55,12,'#ff9ec4','right',900)}
+ txt('\u{1F4B3} CREDITS buy cards',rx-86,27,W<380?8:9.5,'#9be7ff','right',900);
+ txt(Math.floor(S.credits).toLocaleString(),rx,27,W<380?15:19,'#ffd700','right',900);
+ const res=(cx,icon,val,label,color)=>{fit(icon,cx-16,47,17,17,.95,0,true);
+  txt(val,cx-6,48,11.5,color,'left',900);
+  txt(label,cx,65,W<380?7:8,'#cfcfcf','center',900)};
+ res(W*.525,'x-forge-rune',''+(P?P.runes:0),'RUNES','#c792ff');
+ res(W*.63,'envelope',''+(P?P.envelopes:0),'ENVELOPES','#ffd700');
+ res(W*.775,'energy',`${Math.floor(S.energy)}/${energyMax()}`,'ENERGY','#fff');
+ res(W*.915,'heartIcon',`${S.heartTap}/100`,'HEART TAP','#ff9ec4')}
 const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['duel','⚔ DUEL'],['battle','BATTLE'],['forge','FORGE'],['more','SHOP']];
 function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');const ti=ready('tabBar');if(ti){ctx.save();ctx.globalAlpha=.14;ctx.drawImage(ti,8,y,W-16,56);ctx.restore()}
  tabs.forEach((t,i)=>{const w=(W-16)/tabs.length,x=8+i*w;
