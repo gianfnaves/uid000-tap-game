@@ -1545,17 +1545,23 @@ function bidAuction(){if(!S.listings.length){S.lastAction='No duplicate listings
   .then(()=>{S.lastAction='Bid placed: '+amt+' credits held (refunded if outbid)';refreshOnline()})
   .catch(e=>{S.lastAction='Bid failed ('+e.message+') — nothing charged'});
  return true}
-let SHOP=[];
+let SHOP=[],shopBusy=false;
 async function loadShop(){try{const d=await api('/shop/catalog');
-  SHOP=(d.products||[]).map(p=>[p.title,p.stars+' Stars',p.id,p.description||p.benefit||'']);
+  SHOP=(d.products||[]).map(p=>[p.title,p.stars+' Stars',p.id,p.desc||p.description||p.benefit||'']);
   if(!SHOP.length)S.shopStatus='Shop catalog empty right now'}
  catch(e){S.shopStatus='Shop catalog unavailable ('+e.message+')'}}
-function buyStars(i){if(!(TG&&TG.initData)){S.shopStatus='Open inside Telegram to pay with Stars';S.lastAction=S.shopStatus;return false}
+function buyStars(i){if(!SHOP[i]){S.shopStatus='Stars product not loaded yet — tap RETRY SHOP';return false}
+ if(shopBusy){S.shopStatus='Stars invoice already opening — wait';return false}
+ if(!(TG&&TG.initData)){S.shopStatus='Open inside Telegram to pay with Stars';S.lastAction=S.shopStatus;return false}
+ shopBusy=true;
  S.shopStatus=`Creating Stars invoice: ${SHOP[i][0]}…`;
  api('/shop/invoice',{method:'POST',body:JSON.stringify({product_id:SHOP[i][2],item:SHOP[i][2]})})
-  .then(r=>{if(r.link&&TG.openInvoice)TG.openInvoice(r.link,st=>{S.shopStatus='Stars payment: '+st});
-   else S.shopStatus='Invoice created'})
-  .catch(()=>{S.shopStatus='Stars invoice failed, try again'});
+  .then(r=>{const link=r&&(r.invoice_link||r.link); /* servidor devolve invoice_link (link quebrado era ler r.link) */
+   if(link&&TG.openInvoice)TG.openInvoice(link,st=>{shopBusy=false;
+     S.shopStatus='Stars payment: '+st+(st==='paid'?' — crediting your balance…':'');
+     if(st==='paid'){markDirty();setTimeout(()=>bootPlayer(),1600)}});
+   else{shopBusy=false;S.shopStatus='Stars invoice link missing — try again'}})
+  .catch(e=>{shopBusy=false;S.shopStatus='Stars invoice failed ('+e.message+') — nothing charged, try again'});
  return true}
 function tapSigil(){if(S.sigilDone>=3){S.lastAction='Sigil complete 3× today — recharge 4h';return S.sigilTaps}
  S.sigilTaps++;sfx('magic');burst(W/2,H*.34,14,'star');shockwave(W/2,H*.36,'#ffd700',130,4);
@@ -1590,10 +1596,32 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
    const benefit=it[3]||(/envelope/i.test(it[0])?'Gold Envelopes: bonus credits/cards path'
      :/founder/i.test(it[0])?'Founder Pack: Boost + founder status'
      :/boost/i.test(it[0])?'Heart Boost: evolve cards faster':'Acceleration only — never final cards');
-   txt(it[0],92,y+18,14,'#fff','left');txt(benefit,92,y+38,10.5,'#ccc','left');
+   txt(it[0],92,y+18,14,'#fff','left');
+   {let bt=benefit;ctx.font='800 10.5px system-ui,sans-serif';
+    while(bt.length>4&&ctx.measureText(bt).width>W-212)bt=bt.slice(0,-2);
+    txt(bt===benefit?bt:bt.trimEnd()+'…',92,y+38,10.5,'#ccc','left')}
    txt(it[1],92,y+55,13,'#ffd700','left');
    button('buy'+i,'BUY ⭐',W-112,y+13,76,40,13)});
-  if(SHOP.length)txt(S.shopStatus,W/2,184+SHOP.length*74+12,11,'#eee')}
+  if(SHOP.length)txt(S.shopStatus,W/2,184+SHOP.length*74+12,11,'#eee');
+  /* STATUS: proximas compras possiveis (saldo, pronto/faltante, taps) */
+  {const sy=184+SHOP.length*74+26,cr=Math.floor(S.credits),nc=nextLockedCard(),
+    nb=BRIDES.find(b=>!brideUnlocked(b)),eb=BRIDES[S.albumCard],elv=brideLv(eb),
+    gain=tapMult()*(weddingActive()?2:1),
+    ready=c=>cr>=c?'READY ✓':'missing '+(c-cr)+' • ~'+tapsToAfford(c)+' taps';
+   panel(20,sy,W-40,144);
+   const fitLine=(s,y,size,color,weight)=>{let fs=size;
+    ctx.font=`${weight||800} ${fs}px system-ui,sans-serif`;
+    while(fs>8.5&&ctx.measureText(s).width>W-56){fs-=.5;
+     ctx.font=`${weight||800} ${fs}px system-ui,sans-serif`}
+    txt(s,W/2,y,fs,color,'center',weight||800)};
+   fitLine('🛒 NEXT PURCHASES — STATUS',sy+18,13,'#9be7ff',900);
+   fitLine(`Credits ${cr.toLocaleString()} • +${gain}/tap • Boost ${S.boost} • Envelopes ${P.envelopes} • Runes ${P.runes}`,sy+38,11,'#fff',900);
+   fitLine(nc?`Next card: ${nc.name} GRADE ${cardTier(nc)} — ${nc.cost} credits • ${ready(nc.cost)}`:'Next card: all catalog cards owned',sy+58,11,'#ffe98a');
+   fitLine(nb?`Next bride: marry ${nb.name} — ${nb.cost} credits • ${ready(nb.cost)}`:'Next bride: all brides married ✓',sy+76,11,'#ffe98a');
+   fitLine(`Gold Envelope — 250 credits • ${ready(250)}   •   Suit token — 200 credits • ${ready(200)}`,sy+94,11,'#eee');
+   fitLine(brideUnlocked(eb)?`Upgrade ${eb.name} LV ${elv}→${elv+1} — ${Math.max(1,elv)} Boost • ${S.boost>=Math.max(1,elv)?'READY ✓':'missing '+(Math.max(1,elv)-S.boost)+' Boost • '+(100-S.heartTap)+' Heart TAP to next'}`
+     :`Upgrade: marry ${eb.name} first`,sy+112,11,'#ff9ec4');
+   fitLine('Stars above only accelerate — every item here is farmable free.',sy+132,10.5,'#ccc')}}
  else if(morePanel==='online'){txt('MULTIPLAYER & AUCTION',W/2,148,16,'#ffd700','center',900);
   panel(20,166,W-40,148);txt(S.apiStatus,W/2,192,12.5,'#9be7ff');
   txt(S.mpStatus,W/2,220,13,'#fff');txt('Queue pairs you live; after 30s a labelled bot',W/2,246,11,'#ccc');
@@ -1879,7 +1907,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),acquireSuitForCard,cardSuit,buyCatalogCard,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),acquireSuitForCard,cardSuit,buyCatalogCard,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,fuseCards,enchant,bidAuction,buyStars,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
