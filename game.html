@@ -418,11 +418,17 @@ function drawCardFront(o,cx,cy,w,h,now,alpha=1){
  mist(now,cx,cy,w*1.25,h*.85,.55);
  ctx.save();ctx.globalAlpha=alpha;
  fit('grade'+gi,cx,cy,w,h,o.frameAlpha==null?1:o.frameAlpha);
- /* janela real da moldura aprovada: x 14,8%-85,2%, y 13,5%-63,5% */
- const px=cx-w*.352,pw=w*.704,py=cy-h*.365,ph=h*.50;
- rr(px,py,pw,ph,10,'rgba(0,0,0,.55)',null);
- if(o.imgKey)coverInto(ctx,o.imgKey,px,py,pw,ph,o.photoAlpha==null?1:o.photoAlpha,.14,10);
- else coverImg(ctx,o.img,px,py,pw,ph,o.photoAlpha==null?1:o.photoAlpha,.14,10);
+ /* janela real MEDIDA na moldura aprovada 576x1024 (23/12 print
+    roxo): trilhos internos x 54-72 e 504-522, topo y 125-142,
+    base y 672-688; interior livre x 72-504 (12,5%-87,5%),
+    y 142-672 (13,87%-65,63%). Foto preenche EXATAMENTE o
+    interior, encostando nos trilhos esquerdo/direito/inferior,
+    sem sobra de nevoa e sem cobrir o ouro. Vale p/ todo tamanho
+    porque e fracao da carta. */
+ const px=cx-w*.375,pw=w*.75,py=cy-h*.36133,ph=h*.51758,pr=Math.max(2,w*.018);
+ rr(px,py,pw,ph,pr,'rgba(0,0,0,.55)',null);
+ if(o.imgKey)coverInto(ctx,o.imgKey,px,py,pw,ph,o.photoAlpha==null?1:o.photoAlpha,.14,pr);
+ else coverImg(ctx,o.img,px,py,pw,ph,o.photoAlpha==null?1:o.photoAlpha,.14,pr);
  if(!reduced&&quality>0){const sw=((now/2400+(o.shine||0))%1.6)-.3;
   ctx.save();ctx.beginPath();ctx.rect(cx-w/2,cy-h/2,w,h);ctx.clip();
   ctx.globalCompositeOperation='screen';ctx.globalAlpha=.16;
@@ -1136,7 +1142,8 @@ function drawBoostOverlay(now){if(S.boostAnim<=0){S.boostAnim=0;return}
  const morph=clamp((t-.34)/.22,0,1);
  fit('grade'+gradeIdx(S.boostFrom),cx,cy+lift,cw,ch,1-morph);
  fit('grade'+gradeIdx(S.boostTo),cx,cy+lift,cw,ch,morph);
- coverInto(ctx,'card'+b.card,cx-cw*.375,cy+lift-ch*.355,cw*.75,ch*.49,1,.14);
+ const fw=ch*.5625; /* largura real da moldura contida em cw x ch */
+ coverInto(ctx,'card'+b.card,cx-fw*.375,cy+lift-ch*.36133,fw*.75,ch*.51758,1,.14,Math.max(2,fw*.018));
  if(morph>0&&morph<1){ctx.save();ctx.globalCompositeOperation='screen';
   ctx.globalAlpha=Math.sin(morph*Math.PI)*.5;ctx.fillStyle='#fff3b0';
   ctx.beginPath();ctx.arc(cx,cy+lift,cw*.62,0,6.29);ctx.fill();ctx.restore()}
