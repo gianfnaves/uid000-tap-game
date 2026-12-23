@@ -161,10 +161,16 @@ function fit(k,cx,cy,maxW,maxH,alpha=1,rot=0,screen=false){const i=ready(k);if(!
  ctx.save();ctx.globalAlpha=alpha;if(screen)ctx.globalCompositeOperation='screen';
  ctx.translate(cx,cy);if(rot)ctx.rotate(rot);ctx.drawImage(i,-w/2,-h/2,w,h);ctx.restore();return true}
 /* cover-crop: fill rect, crop overflow, never stretched (photos/backdrops) */
-function coverInto(c,k,x,y,w,h,alpha=1){const i=ready(k);if(!i)return false;
+function coverInto(c,k,x,y,w,h,alpha=1,focalY=.5){const i=ready(k);if(!i)return false;
  const s=Math.max(w/i.naturalWidth,h/i.naturalHeight),sw=w/s,sh=h/s;
  c.save();c.globalAlpha=alpha;c.beginPath();c.rect(x,y,w,h);c.clip();
- c.drawImage(i,(i.naturalWidth-sw)/2,(i.naturalHeight-sh)/2,sw,sh,x,y,w,h);c.restore();return true}
+ c.drawImage(i,(i.naturalWidth-sw)/2,(i.naturalHeight-sh)*focalY,sw,sh,x,y,w,h);c.restore();return true}
+/* foto da carta: largura horizontal da janela preenchida na proporcao
+   original (cover, nunca achatada/esticada); foco alto preserva rostos */
+function coverImg(c,i,x,y,w,h,alpha=1,focalY=.14){if(!i)return false;
+ const s=Math.max(w/i.naturalWidth,h/i.naturalHeight),sw=w/s,sh=h/s;
+ c.save();c.globalAlpha=alpha;c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.drawImage(i,(i.naturalWidth-sw)/2,(i.naturalHeight-sh)*focalY,sw,sh,x,y,w,h);c.restore();return true}
 function containInto(c,k,x,y,w,h,alpha=1){const i=ready(k);if(!i)return false;
  const s=Math.min(w/i.naturalWidth,h/i.naturalHeight),dw=i.naturalWidth*s,dh=i.naturalHeight*s;
  c.save();c.globalAlpha=alpha;c.drawImage(i,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore();return true}
@@ -350,7 +356,7 @@ function drawCompleteCard(bride,cx,cy,w,h,now,alpha=1,noBob=false,lockMark=true)
  ctx.save();ctx.globalAlpha=alpha;
  fit('grade'+gi,cx,cy,w,h,1);
  rr(cx-w*.375,cy-h*.355,w*.75,h*.49,8,'rgba(0,0,0,.55)',null);
- containInto(ctx,'card'+bride.card,cx-w*.375,cy-h*.355,w*.75,h*.49); /* foto inteira, sem crop */
+ coverInto(ctx,'card'+bride.card,cx-w*.375,cy-h*.355,w*.75,h*.49,1,.14); /* largura da janela, proporcao original */
  if(!reduced&&quality>0){const sw=((now/2400+bride.card*.23)%1.6)-.3;
   ctx.save();ctx.beginPath();ctx.rect(cx-w/2,cy-h/2,w,h);ctx.clip();
   ctx.globalCompositeOperation='screen';ctx.globalAlpha=.16;
@@ -760,8 +766,8 @@ function drawCardBack(bride,cx,cy,w,h,now,animate=false){
   (bride.id==='starlight'&&partner&&partner.id==='wednesday');
  const hx=x+w*.04,hy=y+h*.032,hw=w*.92,hh=h*.518;
  rr(hx,hy,hw,hh,10,'rgba(5,3,12,.92)',null); /* backing escuro: sem rebarba branca */
- if(vandinhaBoys)containInto(ctx,'x-carta-vandinha-the-boys',hx,hy,hw,hh);
- else containInto(ctx,'card'+bride.card,hx,hy,hw,hh); /* foto inteira na area vazada */
+ if(vandinhaBoys)coverInto(ctx,'x-carta-vandinha-the-boys',hx,hy,hw,hh,1,.12);
+ else coverInto(ctx,'card'+bride.card,hx,hy,hw,hh,1,.12); /* largura da area vazada, proporcao original */
  fit(fundo,cx,cy,w,h); /* fundo aprovado com area vazada transparente por cima */
  const lv=brideLv(bride),gi=gradeIdx(lv);
  txt(bride.name+(partner?' × '+partner.name:' × UID-000'),cx,y+h*.595,Math.max(13,w*.075),'#ffd700','center',900);
@@ -918,7 +924,7 @@ function drawCatalogBig(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
  const lv=Math.floor(Number(P.cardLevels[c.id]||P.cardLevels[c.id.replace('-max','')])||0);
  fit('grade'+gradeIdx(Math.max(1,lv)),cx,cy,w,h,owned?1:.92);
  rr(cx-w*.375,cy-h*.355,w*.75,h*.49,8,'rgba(0,0,0,.55)',null);
- containImg(ctx,catImg(c),cx-w*.375,cy-h*.355,w*.75,h*.49,owned?1:.85);
+ coverImg(ctx,catImg(c),cx-w*.375,cy-h*.355,w*.75,h*.49,owned?1:.85);
  for(let i=0;i<5;i++){const gx=cx-w*.32+i*w*.16,gy=cy+h*.185,gr=Math.max(10,w*.06);
   ctx.beginPath();ctx.arc(gx,gy,gr,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();
   ctx.strokeStyle='rgba(255,215,0,.45)';ctx.lineWidth=1.5;ctx.stroke();
@@ -931,7 +937,7 @@ function drawCatalogBig(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
 function drawCatalogBack(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
  const x=cx-w/2,y=cy-h/2,hx=x+w*.04,hy=y+h*.032,hw=w*.92,hh=h*.518;
  rr(hx,hy,hw,hh,10,'rgba(5,3,12,.92)',null);
- containImg(ctx,catImg(c),hx,hy,hw,hh);
+ coverImg(ctx,catImg(c),hx,hy,hw,hh,1,.12);
  fit('fundo'+(Math.abs(c.name.length)%8),cx,cy,w,h);
  txt(c.name+' × UID-000',cx,y+h*.595,Math.max(13,w*.075),'#ffd700','center',900);
  txt(c.world+' • '+c.cat,cx,y+h*.64,Math.max(10,w*.052),'#fff');
@@ -1032,7 +1038,7 @@ function drawBoostOverlay(now){if(S.boostAnim<=0){S.boostAnim=0;return}
  const morph=clamp((t-.34)/.22,0,1);
  fit('grade'+gradeIdx(S.boostFrom),cx,cy+lift,cw,ch,1-morph);
  fit('grade'+gradeIdx(S.boostTo),cx,cy+lift,cw,ch,morph);
- containInto(ctx,'card'+b.card,cx-cw*.375,cy+lift-ch*.355,cw*.75,ch*.49);
+ coverInto(ctx,'card'+b.card,cx-cw*.375,cy+lift-ch*.355,cw*.75,ch*.49,1,.14);
  if(morph>0&&morph<1){ctx.save();ctx.globalCompositeOperation='screen';
   ctx.globalAlpha=Math.sin(morph*Math.PI)*.5;ctx.fillStyle='#fff3b0';
   ctx.beginPath();ctx.arc(cx,cy+lift,cw*.62,0,6.29);ctx.fill();ctx.restore()}
@@ -1958,7 +1964,7 @@ function drawInventory(now){if(!invOpen)return;
   const gi=gradeIdx(Math.max(1,lv)),cardW=ch*.5625;
   fit('grade'+gi,cx,cy,cardW,ch,isOwned?1:.92);
   rr(cx-cardW*.375,cy-ch*.355,cardW*.75,ch*.49,8,'rgba(0,0,0,.55)',null);
-  containImg(ctx,catImg(c),cx-cardW*.375,cy-ch*.355,cardW*.75,ch*.49,isOwned?1:.85);
+  coverImg(ctx,catImg(c),cx-cardW*.375,cy-ch*.355,cardW*.75,ch*.49,isOwned?1:.85);
   for(let s2=0;s2<5;s2++){const gx=cx-cardW*.32+s2*cardW*.16,gy=cy+ch*.185;
    ctx.beginPath();ctx.arc(gx,gy,10,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();
    ctx.strokeStyle='rgba(255,215,0,.45)';ctx.lineWidth=1.5;ctx.stroke();
