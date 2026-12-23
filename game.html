@@ -28,9 +28,10 @@ const TELEGRAM_URL='https://t.me/copieimeupromptbot?startapp';
 /* ADS RECOMPENSADO (Giancarlo 23/12): opcional, sem banner, sem Pay to Win.
    Preencher IDs quando as contas aprovarem; vazio = botao honesto "em breve",
    nunca anuncio fingido nem recompensa sem exibicao completa confirmada.
-   Telegram: AdsGram blockId (partner.adsgram.ai). Web: rede rewarded compativel.
+   Telegram: AdsGram blockId 67439 ligado 23/12 (moderacao AdsGram pendente:
+   se recusar/sem inventario, fail honesto sem recompensa). Web: rede rewarded compativel.
    APK: AdMob rewarded unit id (ponte nativa window.UID000NativeAds.showRewarded). */
-const ADS_CONFIG={enabled:false,telegram:{provider:'adsgram',blockId:''},
+const ADS_CONFIG={enabled:true,telegram:{provider:'adsgram',blockId:'67439'},
  web:{provider:'',blockId:''},apk:{provider:'admob',rewardedUnitId:''},
  rewardBoost:1,rewardEnvelope:1,rewardGem:1,dailyCap:5,cooldownSeconds:60};
 let adBusy=false,adController=null;
