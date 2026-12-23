@@ -1,0 +1,24 @@
+name: Empacotar HTML5 Game Jolt
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  empacotar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar ZIP HTML5 com index.html na raiz
+        run: |
+          ls -la
+          mkdir -p pacote
+          cp index.html pacote/
+          for item in assets game.js config.js style.css; do if [ -e "$item" ]; then cp -r "$item" pacote/; fi; done
+          cd pacote && zip -r ../uid000-html5.zip . && cd ..
+          unzip -l uid000-html5.zip | head -50
+          ls -lh uid000-html5.zip
+      - name: Publicar ZIP para download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create html5-gamejolt uid000-html5.zip --repo gianfnaves/uid000-tap-game --title "UID-000 HTML5 (Game Jolt)" --notes "HTML5 package with index.html at root for Game Jolt upload. Free." || gh release upload html5-gamejolt uid000-html5.zip --repo gianfnaves/uid000-tap-game --clobber
