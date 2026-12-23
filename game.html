@@ -37,6 +37,7 @@ const GOALS={tap:'Tap the heart. Earn credits and Heart TAP.',
  marry:'Choose a bride. Marry to unlock her card.',
  album:'Your cards. CARDS lists every category • SEE BACK flips.',
  duel:'DUEL 1×1: your card vs rival card. The dice decides both attacks.',
+ pairs:'PAIR DUELS: your duo vs rival duo. The dice decides both attacks.',
  battle:'BATTLE 3×3: play cards, dice adds damage.',
  forge:'Forge: fuse dual cards, socket gems (+2), enchant with runes (+3).',
  more:'Shop, gold envelopes, online and sigil — rewards everywhere.'};
@@ -71,7 +72,7 @@ const S={boost:0,credits:0,energy:0,taps:0,heartTap:0,combo:0,boostUntil:0,
  shake:0,flash:0,sceneAnim:1,flipFrom:0,flipT:1,celebT:0,hpRivalShown:100,hpMineShown:100,btnPress:'',btnPressT:0,ambientT:0,
  sigilTaps:0,sigilDone:0,boostCooldownUntil:0,weddingUses:0,round:1,turn:'you',anvilVar:Math.floor(Math.random()*3),diceCd:0,muted:false,apiStatus:'API: checking…',mpStatus:'Multiplayer: not queued',
  auctionStatus:'Auction: loading listings…',listings:[],shopStatus:'Stars shop: acceleration only, never final cards',
- battleOver:false,battleResult:'',battleReward:0,battleBusy:false,battleId:0,duelCard:0,duelRival:1,duelHpMine:60,duelHpRival:60,duelRound:1,duelBusy:false,duelWins:0,duelMsg:'Tap ATTACK — the dice decides your damage, then the rival rolls.',battleMsg:'Tap a hand card, then PLAY CARD — the dice decides damage',diceShown:6,diceFinal:6,diceAnim:0,diceLabel:'',
+ battleOver:false,battleResult:'',battleReward:0,battleBusy:false,battleId:0,duelCard:0,duelRival:1,duelHpMine:60,duelHpRival:60,duelRound:1,duelBusy:false,duelWins:0,duelMsg:'Tap ATTACK — the dice decides your damage, then the rival rolls.',pairA:0,pairB:2,pairRivalA:1,pairRivalB:3,pairHpMine:90,pairHpRival:90,pairRound:1,pairBusy:false,pairWins:0,pairMsg:'Your duo vs rival duo! Tap ATTACK — the dice decides, then the rival duo rolls.',taunt:null,tauntCd:0,battleMsg:'Tap a hand card, then PLAY CARD — the dice decides damage',diceShown:6,diceFinal:6,diceAnim:0,diceLabel:'',
  lastAction:'Tap the golden heart'};
 Object.defineProperty(S,'level',{get(){if(!P)return 0;
  const earned=Math.floor(Math.sqrt(Math.max(0,P.totalEarned||0)/180))+1;
@@ -134,7 +135,7 @@ function load(k,src){total++;const i=new Image();i.decoding='async';
  i.onerror=()=>{loaded++;errors++;broken.push(src)};
  i.src=src;IMG[k]=i;if(i.decode)i.decode().catch(()=>{})}
 Object.entries(SRC).forEach(([k,v])=>load(k,v));cards.forEach((v,i)=>load('card'+i,v));
-const SCENE_FUNDO={tap:0,marry:1,album:2,duel:6,battle:3,forge:4,more:5};
+const SCENE_FUNDO={tap:0,marry:1,album:2,duel:6,pairs:6,battle:3,forge:4,more:5};
 let backdrop=null,backdropKey='',backdropDirty=true;
 function resize(){DPR=Math.min(devicePixelRatio||1,quality===2?1.5:1);W=innerWidth;H=innerHeight;
  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);backdropDirty=true}
@@ -207,6 +208,13 @@ const I18N_ROWS=[
 ['CARDS','CARTAS','CARTAS','КАРТЫ','CARTES','KARTEN','CARTE','カード','카드','卡牌','بطاقات','कार्ड','KARTLAR','KARTY','KAARTEN','KORT'],
 ['MARRY','CASAR','CASARSE','ЖЕНИТЬСЯ','ÉPOUSER','HEIRATEN','SPOSARSI','結婚','결혼','结婚','زواج','शादी','EVLEN','ŚLUB','TROUWEN','GIFTA SIG'],
 ['ALBUM','ÁLBUM','ÁLBUM','АЛЬБОМ','ALBUM','ALBUM','ALBUM','アルバム','앨범','相册','ألبوم','एल्बम','ALBÜM','ALBUM','ALBUM','ALBUM'],
+['💞 PAIR DUELS','💞 DUELOS DE DUPLAS','💞 DUELOS DE PAREJAS','💞 ДУЭЛИ ПАР'],
+['⚔ 1×1 DUEL','⚔ DUELO 1×1','⚔ DUELO 1×1','⚔ ДУЭЛЬ 1×1'],
+['CHANGE DUO','TROCAR DUPLA','CAMBIAR PAREJA','СМЕНИТЬ ПАРУ'],
+['YOUR DUO','SUA DUPLA','TU PAREJA','ВАША ПАРА'],
+['RIVAL DUO','DUPLA RIVAL','PAREJA RIVAL','ПАРА СОПЕРНИКА'],
+['TAUNT CARDS — tap to provoke!','CARTINHAS — toque para provocar!','CARTITAS — ¡toca para provocar!','КАРТОЧКИ — нажми, чтобы дразнить!'],
+['PAIR DUELS: your duo vs rival duo. The dice decides both attacks.','DUELOS DE DUPLAS: sua dupla contra a dupla rival. O dado decide os ataques.','DUELOS DE PAREJAS: tu pareja contra la rival. El dado decide los ataques.','ДУЭЛИ ПАР: ваша пара против пары соперника. Кубик решает атаки.'],
 ['DUEL','DUELO','DUELO','ДУЭЛЬ','DUEL','DUELL','DUELLO','決闘','결투','决斗','مبارزة','द्वंद्व','DÜELLO','POJEDYNEK','DUEL','DUELL'],
 ['BATTLE','BATALHA','BATALLA','БИТВА','BATAILLE','KAMPF','BATTAGLIA','バトル','배틀','战斗','معركة','युद्ध','SAVAŞ','BITWA','GEVECHT','STRID'],
 ['FORGE','FORJA','FORJA','КУЗНИЦА','FORGE','SCHMIEDE','FORGIA','鍛冶','대장간','锻造','حدادة','भट्ठी','DEMİRHANE','KUŹNIA','SMEDERIJ','SMEDJA'],
@@ -246,13 +254,19 @@ tr:[['credits','kredi'],['CREDITS','KREDİ'],['taps','dokunuş'],['UPGRADE','YÜ
 pl:[['credits','kredytów'],['CREDITS','KREDYTÓW'],['taps','dotknięć'],['UPGRADE','ULEPSZ'],['COST','KOSZT'],['Saved','Zapisano']],
 nl:[['credits','credits'],['taps','tikken'],['UPGRADE','UPGRADE'],['COST','KOSTEN'],['Saved','Opgeslagen']],
 sv:[['credits','credits'],['taps','tryck'],['UPGRADE','UPPGRADERA'],['COST','KOSTNAD'],['Saved','Sparat']]};
+
+/* LINGUAS COMPLETAS loja+TAP+animacoes PT/ES/RU sem mistura
+   (Giancarlo 22/12/2026 22:19): cada lingua sua linguagem,
+   inclusive descricoes do servidor e textos de animacao. */
+const I18N_EXTRA=[["CELEBRATION!", "CELEBRAÇÃO!", "¡CELEBRACIÓN!", "ПРАЗДНИК!"], ["BONUS", "BÔNUS", "BONO", "БОНУС"], ["GRADE UP", "CLASSE SUBIU", "¡SUBIÓ DE CLASE!", "КЛАСС ПОВЫШЕН"], ["VICTORY!", "VITÓRIA!", "¡VICTORIA!", "ПОБЕДА!"], ["DEFEAT", "DERROTA", "DERROTA", "ПОРАЖЕНИЕ"], ["DRAW", "EMPATE", "EMPATE", "НИЧЬЯ"], ["DUEL WON", "DUELO VENCIDO", "DUELO GANADO", "ДУЭЛЬ ВЫИГРАНА"], ["PAIR DUEL WON", "DUELO DE DUPLAS VENCIDO", "DUELO DE PAREJAS GANADO", "ДУЭЛЬ ПАР ВЫИГРАНА"], ["BATTLE WON", "BATALHA VENCIDA", "BATALLA GANADA", "БИТВА ВЫИГРАНА"], ["in round", "na rodada", "en la ronda", "в раунде"], ["Tap NEW DUEL", "Toque NOVO DUELO", "Toca NUEVO DUELO", "Нажми НОВАЯ ДУЭЛЬ"], ["Tap NEW PAIR DUEL", "Toque NOVO DUELO DE DUPLAS", "Toca NUEVO DUELO DE PAREJAS", "Нажми НОВАЯ ДУЭЛЬ ПАР"], ["Tap NEW BATTLE to play again", "Toque NOVA BATALHA para jogar de novo", "Toca NUEVA BATALLA para jugar otra vez", "Нажми НОВАЯ БИТВА, чтобы играть снова"], ["Tap NEW BATTLE to retry", "Toque NOVA BATALHA para tentar de novo", "Toca NUEVA BATALLA para reintentar", "Нажми НОВАЯ БИТВА, чтобы повторить"], ["Tap NEW BATTLE", "Toque NOVA BATALHA", "Toca NUEVA BATALLA", "Нажми НОВАЯ БИТВА"], ["NEW DUEL", "NOVO DUELO", "NUEVO DUELO", "НОВАЯ ДУЭЛЬ"], ["NEW PAIR DUEL", "NOVO DUELO DE DUPLAS", "NUEVO DUELO DE PAREJAS", "НОВАЯ ДУЭЛЬ ПАР"], ["NEW BATTLE", "NOVA BATALHA", "NUEVA BATALLA", "НОВАЯ БИТВА"], ["Battle lost — no credits lost", "Batalha perdida — nenhum crédito perdido", "Batalla perdida — sin perder créditos", "Битва проиграна — кредиты не потеряны"], ["No credits lost — try again", "Nenhum crédito perdido — tente de novo", "Sin perder créditos — inténtalo otra vez", "Кредиты не потеряны — попробуйте ещё"], ["Reward:", "Recompensa:", "Recompensa:", "Награда:"], ["RIVAL DUO HP", "HP DA DUPLA RIVAL", "HP DE LA PAREJA RIVAL", "HP ПАРЫ СОПЕРНИКА"], ["YOUR DUO HP", "HP DA SUA DUPLA", "HP DE TU PAREJA", "HP ВАШЕЙ ПАРЫ"], ["RIVAL HP", "HP DO RIVAL", "HP DEL RIVAL", "HP СОПЕРНИКА"], ["YOUR HP", "SEU HP", "TU HP", "ВАШ HP"], ["SIGIL COMPLETE", "SIGILO COMPLETO", "SIGILO COMPLETO", "СИГИЛ ЗАВЕРШЁН"], ["Sigil complete", "Sigilo completo", "Sigilo completo", "Сигил завершён"], ["NO ENVELOPE — WIN OR BUY", "SEM ENVELOPE — GANHE OU COMPRE", "SIN SOBRE — GANA O COMPRA", "НЕТ КОНВЕРТА — ВЫИГРАЙ ИЛИ КУПИ"], ["NO ENVELOPE", "SEM ENVELOPE", "SIN SOBRE", "НЕТ КОНВЕРТА"], ["Envelope opened:", "Envelope aberto:", "Sobre abierto:", "Конверт открыт:"], ["Bought 1 gold envelope for 250 credits — tap OPEN", "Comprou 1 envelope dourado por 250 créditos — toque ABRIR", "Compraste 1 sobre dorado por 250 créditos — toca ABRIR", "Куплен 1 золотой конверт за 250 кредитов — нажми ОТКРЫТЬ"], ["Gold envelope costs 250 credits — you have", "Envelope dourado custa 250 créditos — você tem", "El sobre dorado cuesta 250 créditos — tienes", "Золотой конверт стоит 250 кредитов — у вас"], ["No gold envelope — win DUEL/BATTLE, complete SIGIL or buy 1 for 250 credits", "Sem envelope dourado — ganhe DUELO/BATALHA, complete o SIGILO ou compre 1 por 250 créditos", "Sin sobre dorado — gana DUELO/BATALLA, completa el SIGILO o compra 1 por 250 créditos", "Нет золотого конверта — выиграй ДУЭЛЬ/БИТВУ, заверши СИГИЛ или купи 1 за 250 кредитов"], ["NEED 1 HEART BOOST", "PRECISA DE 1 HEART BOOST", "NECESITAS 1 HEART BOOST", "НУЖЕН 1 HEART BOOST"], ["Need 1 Heart Boost to ready Wedding Boost now", "Precisa de 1 Heart Boost para deixar o Boost de Casamento pronto agora", "Necesitas 1 Heart Boost para dejar listo el Boost de Boda ahora", "Нужен 1 Heart Boost, чтобы Свадебный Boost был готов сейчас"], ["1 Heart Boost spent — Wedding Boost ready now", "1 Heart Boost gasto — Boost de Casamento pronto agora", "1 Heart Boost gastado — Boost de Boda listo ahora", "1 Heart Boost потрачен — Свадебный Boost готов"], ["WEDDING BOOST x2 for 30s — tap fast!", "BOOST DE CASAMENTO x2 por 30s — toque rápido!", "BOOST DE BODA x2 por 30s — ¡toca rápido!", "СВАДЕБНЫЙ БУСТ x2 на 30с — нажимай быстро!"], ["Wedding Boost x2 active", "Boost de Casamento x2 ativo", "Boost de Boda x2 activo", "Свадебный Boost x2 активен"], ["Wedding Boost recharging", "Boost de Casamento recarregando", "Boost de Boda recargando", "Свадебный Boost перезаряжается"], ["Wedding recharging", "Casamento recarregando", "Boda recargando", "Свадьба перезаряжается"], ["spend 1 Heart Boost", "gaste 1 Heart Boost", "gasta 1 Heart Boost", "потрать 1 Heart Boost"], ["MARRY FIRST", "CASE PRIMEIRO", "CÁSATE PRIMERO", "СНАЧАЛА ЖЕНИСЬ"], ["Already married", "Já casado", "Ya casado", "Уже женат"], ["Married", "Casou com", "Casado con", "Женился на"], ["already yours", "já é sua", "ya es tuya", "уже ваша"], ["unlocked", "desbloqueada", "desbloqueada", "открыта"], ["MARRIED", "CASADO", "CASADO", "ЖЕНАТ"], ["NEED", "FALTAM", "FALTAN", "НЕ ХВАТАЕТ"], ["Need", "Precisa de", "Necesitas", "Нужно"], ["gems", "gemas", "gemas", "самоцветы"], ["gem", "gema", "gema", "самоцвет"], ["RUNES", "RUNAS", "RUNAS", "РУНЫ"], ["obsidian", "obsidiana", "obsidiana", "обсидиан"], ["sapphire", "safira", "zafiro", "сапфир"], ["ruby", "rubi", "rubí", "рубин"], ["emerald", "esmeralda", "esmeralda", "изумруд"], ["amethyst", "ametista", "amatista", "аметист"], ["RUNE", "RUNA", "RUNA", "РУНА"], ["SUIT", "NAIPE", "PALO", "МАСТЬ"], ["heart", "coração", "corazón", "сердце"], ["gold", "ouros", "oros", "золото"], ["sword", "espadas", "espadas", "мечи"], ["tool", "ferramenta", "herramienta", "инструмент"], ["Saving…", "Salvando…", "Guardando…", "Сохранение…"], ["Save failed — will retry", "Falha ao salvar — vai tentar de novo", "Error al guardar — reintentará", "Ошибка сохранения — повторим"], ["credits kept!", "créditos mantidos!", "¡créditos conservados!", "кредиты сохранены!"], ["Heart credited", "Coração creditado", "Corazón acreditado", "Сердце зачислено"], ["No energy — regenerating", "Sem energia — regenerando", "Sin energía — regenerando", "Нет энергии — восстанавливается"], ["(combo x2)", "(combo x2)", "(combo x2)", "(комбо x2)"], ["Combo", "Combo", "Combo", "Комбо"], ["TAPS", "TOQUES", "TOQUES", "НАЖАТИЙ"], ["is locked — marry her in MARRY", "está bloqueada — case com ela em CASAR", "está bloqueada — cásate con ella en CASARSE", "закрыта — женись на ней в ЖЕНИТЬСЯ"], ["Tap MARRY below, then come back to evolve", "Toque CASAR abaixo e volte para evoluir", "Toca CASARSE abajo y vuelve para evolucionar", "Нажми ЖЕНИТЬСЯ внизу и вернись развиваться"], ["NEXT:", "PRÓXIMO:", "SIGUIENTE:", "СЛЕДУЮЩЕЕ:"], ["GRADE", "CLASSE", "CLASE", "КЛАСС"], ["FREE", "GRÁTIS", "GRATIS", "БЕСПЛАТНО"], ["free", "grátis", "gratis", "бесплатно"], ["taps at", "toques com", "toques con", "нажатий по"], ["/tap", "/toque", "/toque", "/нажатие"], ["Free path stays: 100 Heart TAP = 1 Boost. Stars only speed it up.", "Caminho grátis continua: 100 Heart TAP = 1 Boost. Estrelas só aceleram.", "El camino gratis sigue: 100 Heart TAP = 1 Boost. Las Estrellas solo aceleran.", "Бесплатный путь остаётся: 100 Heart TAP = 1 Boost. Звёзды только ускоряют."], ["Loading Stars products…", "Carregando produtos Stars…", "Cargando productos Stars…", "Загрузка продуктов Stars…"], ["RETRY SHOP", "TENTAR A LOJA DE NOVO", "REINTENTAR TIENDA", "ПОВТОРИТЬ МАГАЗИН"], ["Reloading shop…", "Recarregando a loja…", "Recargando la tienda…", "Перезагрузка магазина…"], ["Shop catalog empty right now", "Catálogo da loja vazio agora", "Catálogo de la tienda vacío ahora", "Каталог магазина сейчас пуст"], ["Shop catalog unavailable", "Catálogo da loja indisponível", "Catálogo de la tienda no disponible", "Каталог магазина недоступен"], ["Stars product not loaded yet — tap RETRY SHOP", "Produto Stars ainda não carregou — toque TENTAR A LOJA DE NOVO", "Producto Stars aún no cargado — toca REINTENTAR TIENDA", "Продукт Stars ещё не загружен — нажми ПОВТОРИТЬ МАГАЗИН"], ["Stars invoice already opening — wait", "Fatura Stars já abrindo — aguarde", "Factura Stars ya abriéndose — espera", "Счёт Stars уже открывается — подождите"], ["Open inside Telegram to pay with Stars", "Abra dentro do Telegram para pagar com Stars", "Abre dentro de Telegram para pagar con Stars", "Откройте в Telegram, чтобы платить Stars"], ["Creating Stars invoice:", "Criando fatura Stars:", "Creando factura Stars:", "Создание счёта Stars:"], ["Stars payment:", "Pagamento Stars:", "Pago Stars:", "Оплата Stars:"], ["crediting your balance…", "creditando seu saldo…", "acreditando tu saldo…", "зачисление на баланс…"], ["Stars invoice link missing — try again", "Link da fatura Stars faltando — tente de novo", "Falta el enlace de la factura Stars — inténtalo otra vez", "Нет ссылки на счёт Stars — попробуйте ещё"], ["Stars invoice failed", "Fatura Stars falhou", "Factura Stars falló", "Счёт Stars не удался"], ["nothing charged, try again", "nada cobrado, tente de novo", "sin cargo, inténtalo otra vez", "ничего не списано, попробуйте ещё"], ["cancelled", "cancelado", "cancelado", "отменено"], ["paid", "pago", "pagado", "оплачено"], ["failed", "falhou", "falló", "не удалось"], ["pending", "pendente", "pendiente", "ожидание"], ["Stars above only accelerate — every item here is farmable free.", "Stars acima só aceleram — tudo aqui é farmável grátis.", "Las Stars de arriba solo aceleran — todo aquí se farmea gratis.", "Stars выше только ускоряют — всё здесь фармится бесплатно."], ["Next card:", "Próxima carta:", "Próxima carta:", "Следующая карта:"], ["Next bride:", "Próxima noiva:", "Próxima novia:", "Следующая невеста:"], ["all brides married", "todas as noivas casadas", "todas las novias casadas", "все невесты замужем"], ["Gold Envelope", "Envelope Dourado", "Sobre Dorado", "Золотой конверт"], ["Suit token", "Ficha de naipe", "Ficha de palo", "Жетон масти"], ["Upgrade", "Evoluir", "Mejorar", "Улучшение"], ["missing", "faltam", "faltan", "не хватает"], ["READY", "PRONTO", "LISTO", "ГОТОВО"], ["Credits", "Créditos", "Créditos", "Кредитов"], ["Envelopes", "Envelopes", "Sobres", "Конвертов"], ["Runes", "Runas", "Runas", "Рун"], ["BUY", "COMPRAR", "COMPRAR", "КУПИТЬ"], ["Stars", "Estrelas", "Estrellas", "Звёзд"], ["spendable Heart Boost (bonus pack). Buying adds balance only—nothing activates automatically. Spend 1 to skip the Wedding Boost recharge, or level up owned cards (cost = current level). Free: 100 Heart TAP = 1.", "Heart Boost gastável (pacote bônus). Comprar só soma saldo — nada ativa sozinho. Gaste 1 para pular a recarga do Boost de Casamento ou subir cartas suas (custo = nível atual). Grátis: 100 Heart TAP = 1.", "Heart Boost gastable (paquete bono). Comprar solo suma saldo — nada se activa solo. Gasta 1 para saltar la recarga del Boost de Boda o subir tus cartas (coste = nivel actual). Gratis: 100 Heart TAP = 1.", "Heart Boost для трат (бонусный пакет). Покупка только пополняет баланс — ничего не активируется само. Потрать 1, чтобы пропустить перезарядку Свадебного Boost, или повышай свои карты (цена = текущий уровень). Бесплатно: 100 Heart TAP = 1."], ["spendable Heart Boost. Buying adds balance only—nothing activates automatically. Spend 1 to skip the Wedding Boost recharge, or level up owned cards (cost = current level). Free: 100 Heart TAP = 1.", "Heart Boost gastável. Comprar só soma saldo — nada ativa sozinho. Gaste 1 para pular a recarga do Boost de Casamento ou subir cartas suas (custo = nível atual). Grátis: 100 Heart TAP = 1.", "Heart Boost gastable. Comprar solo suma saldo — nada se activa solo. Gasta 1 para saltar la recarga del Boost de Boda o subir tus cartas (coste = nivel actual). Gratis: 100 Heart TAP = 1.", "Heart Boost для трат. Покупка только пополняет баланс — ничего не активируется само. Потрать 1, чтобы пропустить перезарядку Свадебного Boost, или повышай свои карты (цена = текущий уровень). Бесплатно: 100 Heart TAP = 1."], ["Gold Envelopes added to your balance. Buying does not open them automatically; open them in Envelopes when you choose.", "Envelopes Dourados somados ao seu saldo. Comprar não abre sozinho; abra em Envelopes quando quiser.", "Sobres Dorados sumados a tu saldo. Comprar no los abre solo; ábrelos en Sobres cuando quieras.", "Золотые конверты добавлены на баланс. Покупка не открывает их сама; открывайте в Конвертах, когда захотите."], ["Founder Pack balance +20 spendable Heart Boost. Heart Boost adds balance only—nothing activates automatically. Spend 1 to skip Wedding Boost recharge, or level up owned cards (cost = current level).", "Saldo Pacote Fundador +20 Heart Boost gastável. Heart Boost só soma saldo — nada ativa sozinho. Gaste 1 para pular a recarga do Boost de Casamento ou subir cartas suas (custo = nível atual).", "Saldo Paquete Fundador +20 Heart Boost gastable. Heart Boost solo suma saldo — nada se activa solo. Gasta 1 para saltar la recarga del Boost de Boda o subir tus cartas (coste = nivel actual).", "Баланс Пакета основателя +20 Heart Boost для трат. Heart Boost только пополняет баланс — ничего не активируется само. Потрать 1, чтобы пропустить перезарядку Свадебного Boost, или повышай свои карты (цена = текущий уровень)."], ["Gold Envelopes", "Envelopes Dourados", "Sobres Dorados", "Золотые конверты"], ["Founder Pack", "Pacote Fundador", "Paquete Fundador", "Пакет основателя"], ["Gold Envelopes: bonus credits/cards path", "Envelopes Dourados: caminho de créditos/cartas bônus", "Sobres Dorados: camino de créditos/cartas bono", "Золотые конверты: путь бонусных кредитов/карт"], ["Founder Pack: Boost + founder status", "Pacote Fundador: Boost + status de fundador", "Paquete Fundador: Boost + estado de fundador", "Пакет основателя: Boost + статус основателя"], ["Heart Boost: evolve cards faster", "Heart Boost: evolua cartas mais rápido", "Heart Boost: evoluciona cartas más rápido", "Heart Boost: развивай карты быстрее"], ["Acceleration only — never final cards", "Só aceleração — nunca cartas finais", "Solo aceleración — nunca cartas finales", "Только ускорение — никогда финальные карты"], ["Every envelope pays: credits, gem, RUNE, SUIT or Heart TAP.", "Todo envelope paga: créditos, gema, RUNA, NAIPE ou Heart TAP.", "Todo sobre paga: créditos, gema, RUNA, PALO o Heart TAP.", "Каждый конверт платит: кредиты, самоцвет, РУНА, МАСТЬ или Heart TAP."], ["You have", "Você tem", "Tienes", "У вас"], ["envelope(s) • opened", "envelope(s) • abertos", "sobre(s) • abiertos", "конверт(ов) • открыто"], ["Last prize:", "Último prêmio:", "Último premio:", "Последний приз:"], ["Win envelopes: DUEL, BATTLE, MARRY, SIGIL, 250 TAPS", "Ganhe envelopes: DUELO, BATALHA, CASAR, SIGILO, 250 TOQUES", "Gana sobres: DUELO, BATALLA, CASARSE, SIGILO, 250 TOQUES", "Выигрывай конверты: ДУЭЛЬ, БИТВА, ЖЕНИТЬСЯ, СИГИЛ, 250 НАЖАТИЙ"], ["Suits:", "Naipes:", "Palos:", "Масти:"], ["Heart ×", "Coração ×", "Corazón ×", "Сердце ×"], ["Gold ×", "Ouros ×", "Oros ×", "Золото ×"], ["Sword ×", "Espadas ×", "Espadas ×", "Мечи ×"], ["Tool ×", "Ferramenta ×", "Herramienta ×", "Инструмент ×"],["FREE in MARRY", "GRÁTIS em CASAR", "GRATIS en CASARSE", "БЕСПЛАТНО в ЖЕНИТЬСЯ"], ["in MARRY", "em CASAR", "en CASARSE", "в ЖЕНИТЬСЯ"],["ENVELOPE", "ENVELOPE", "SOBRE", "КОНВЕРТ"],["BUY ⭐", "COMPRAR", "COMPRAR", "КУПИТЬ"], ["SIGIL", "SIGILO", "SIGILO", "СИГИЛ"], ["Stars shop: acceleration only, never final cards", "Loja Stars: só aceleração, nunca cartas finais", "Tienda Stars: solo aceleración, nunca cartas finales", "Магазин Stars: только ускорение, никогда финальные карты"]];
+I18N_EXTRA.forEach(r=>{['pt','es','ru'].forEach((l,i)=>I18N_PHRASES[l].push([r[0],r[i+1]]))});
 function tr(s){if(typeof s!=='string'||lang==='en')return s;
  if(LANG_CODES.map(c=>c.toUpperCase()).includes(s)||s==='>'||s==='UID-000'||s==='Who is UID-000?')return s;
  const d=I18N[lang];if(d&&d[s])return d[s];
  let out=s;const ph=(I18N_PHRASES[lang]||[]).slice().sort((a,b)=>b[0].length-a[0].length);
  for(const [a,b] of ph)out=out.split(a).join(b);
  if(d)for(const k of Object.keys(d).sort((a,b)=>b.length-a.length))
-  if(k.length>=4&&out.includes(k))out=out.split(k).join(d[k]);
+  if(k.length>=4&&out.includes(k))out=out.replace(new RegExp('(?<![A-Za-zÀ-ÿ])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-zÀ-ÿ])','g'),d[k]);
  return out}
 
 function txt(s,x,y,size=16,color='#fff',align='center',weight=800){s=tr(s);
@@ -268,7 +282,7 @@ function drawBackdrop(){const key=scene+'/'+W+'x'+H+'/'+DPR;
   const c=backdrop.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);
   c.fillStyle='#070510';c.fillRect(0,0,W,H);
   coverInto(c,'fundo'+SCENE_FUNDO[scene],0,0,W,H,.9);
-  const BG={album:'x-bg-album',duel:'x-bg-battle',battle:'x-bg-battle',forge:'x-bg-evolve',more:'x-bg-more',marry:'x-bg-album',tap:'x-bg-more'};
+  const BG={album:'x-bg-album',duel:'x-bg-battle',pairs:'x-bg-battle',battle:'x-bg-battle',forge:'x-bg-evolve',more:'x-bg-more',marry:'x-bg-album',tap:'x-bg-more'};
   coverInto(c,BG[scene]||'x-bg-more',0,0,W,H,.28);
   c.fillStyle='rgba(3,2,8,.58)';c.fillRect(0,0,W,H)}
  ctx.drawImage(backdrop,0,0,W,H)}
@@ -563,7 +577,7 @@ function syncFromServer(){if(!P)return;ensureEconomy();
  S.combo=Math.max(0,Math.floor(Number(P.combo)||0));
  S.sigilTaps=Math.max(0,Math.floor(Number(P.sigilTaps)||0));
  S.sigilDone=Math.max(0,Math.floor(Number(P.sigilDone)||0));
- S.duelWins=Math.max(0,Math.floor(Number(P.duelStats&&P.duelStats.wins)||0));
+ S.duelWins=Math.max(0,Math.floor(Number(P.duelStats&&P.duelStats.wins)||0));S.pairWins=Math.max(0,Math.floor(Number(P.duelStats&&P.duelStats.pairWins)||0));
  if(checkCardAffordable())markDirty()}
 let saveTimer=0,saving=false,saveDirty=false;
 /* AVISO: tem credito p/ comprar nova carta de grade (uma vez por carta) */
@@ -688,11 +702,12 @@ function drawLangButtons(){
 const tabs=[['tap','TAP'],['marry','MARRY'],['album','ALBUM'],['duel','⚔ DUEL'],['battle','BATTLE'],['forge','FORGE'],['more','SHOP']];
 function nav(){const y=H-64;rr(8,y,W-16,56,18,'rgba(5,5,10,.94)','#d4af37');const ti=ready('tabBar');if(ti){ctx.save();ctx.globalAlpha=.14;ctx.drawImage(ti,8,y,W-16,56);ctx.restore()}
  tabs.forEach((t,i)=>{const w=(W-16)/tabs.length,x=8+i*w;
-  if(scene===t[0])rr(x+3,y+6,w-6,44,14,'rgba(212,175,55,.32)','#ffd700');
-  const nb=scene===t[0]&&!reduced?Math.sin(performance.now()/360)*1.8:0;
+  const tabOn=scene===t[0]||(t[0]==='duel'&&scene==='pairs');
+  if(tabOn)rr(x+3,y+6,w-6,44,14,'rgba(212,175,55,.32)','#ffd700');
+  const nb=tabOn&&!reduced?Math.sin(performance.now()/360)*1.8:0;
   let nfs=W<460?9.5:11;ctx.font=`800 ${nfs}px system-ui,sans-serif`;
   while(nfs>6.5&&ctx.measureText(tr(t[1])).width>w-4){nfs-=.5;ctx.font=`800 ${nfs}px system-ui,sans-serif`}
-  txt(t[1],x+w/2,y+28+nb,nfs,scene===t[0]?'#ffd700':'#ddd')})}
+  txt(t[1],x+w/2,y+28+nb,nfs,tabOn?'#ffd700':'#ddd')})}
 let heartBox={x:0,y:0,w:0,h:0};const buttons=[];
 function button(id,label,x,y,w,h,size=14){buttons.push({id,x,y,w,h});
  const press=S.btnPress===id?clamp(1-(performance.now()-S.btnPressT)/180,0,1):0;
@@ -1313,15 +1328,150 @@ function duelAttack(){if(S.duelBusy||S.diceAnim>0)return false;
      S.lastAction='Duel lost'}
    })},650)});
  return true}
+
+/* ---- CARTINHAS DE PROVOCACAO: mini cartas tocaveis no DUELO e nas
+   DUPLAS. Toque = cartinha voa ate o rival + balao de provocacao
+   amigavel; o rival as vezes responde. Sem dano, sem custo. ---- */
+const TAUNTS=[{e:'😏',t:'Nice try!',img:'x-grade-c'},{e:'🔥',t:'Too hot to handle!',img:'x-grade-a'},
+ {e:'💋',t:'Married power!',img:'x-grade-s'},{e:'👑',t:'Bow down, rival!',img:'x-grade-sss'}];
+const TAUNT_REPLY=['😤 Oh, it is ON!','😂 Cute. My turn!','💘 Love hurts, rival!','🃏 Bold move!'];
+function taunt(i){const nowMs=performance.now();
+ if(nowMs<S.tauntCd)return false;S.tauntCd=nowMs+1200;
+ S.taunt={i,who:'you',t0:nowMs};sfx('magic');
+ burst(W*.72,H*.34,14,'heart','#ff9ec4');
+ if(Math.random()<.55)setTimeout(()=>{if(scene==='duel'||scene==='pairs'){
+  S.taunt={i:Math.floor(Math.random()*TAUNTS.length),who:'rival',t0:performance.now(),reply:true};sfx('tap')}},1500);
+ S.lastAction='Taunt: '+TAUNTS[i].t;return true}
+function drawTauntRow(now,y){txt('TAUNT CARDS — tap to provoke!',W/2,y-4,10.5,'#ff9ec4','center',900);
+ const mw=30,mh=40,gap=14,total=4*mw+3*gap,x0=W/2-total/2;
+ TAUNTS.forEach((t,i)=>{const x=x0+i*(mw+gap),bob=reduced?0:Math.sin(now/420+i*1.4)*2.2;
+  rr(x,y+bob,mw,mh,6,'rgba(5,5,12,.9)','#ffd700',1.6);
+  fit(t.img,x+mw/2,y+bob+mh/2,mw+6,mh+6,.95,0,true);
+  txt(t.e,x+mw/2,y+bob+mh/2,15,'#fff','center',900);
+  buttons.push({id:'taunt'+i,x:x-4,y:y-4,w:mw+8,h:mh+8})})}
+function drawTauntFx(now){if(!S.taunt)return;const age=(now-S.taunt.t0)/1000;
+ if(age>2.4){S.taunt=null;return}
+ const t=S.taunt,def=TAUNTS[t.i],mine=t.who==='you';
+ const fromX=mine?W*.72:W*.28,toX=mine?W*.28:W*.72,fromY=H*.42,toY=H*.3;
+ const k=clamp(age/.7,0,1),e=easeOut(k);
+ const fx=lerp(fromX,toX,e),fy=lerp(fromY,toY,e)-Math.sin(e*Math.PI)*70;
+ ctx.save();ctx.translate(fx,fy);ctx.rotate((mine?-1:1)*e*.5);
+ rr(-17,-24,34,48,7,'rgba(5,5,12,.95)','#ffd700',2);
+ fit(def.img,0,0,42,54,.95,0,true);txt(def.e,0,0,19,'#fff','center',900);ctx.restore();
+ if(age>.45){const bx=mine?W*.64:W*.28,by=H*.24,msg=t.reply?TAUNT_REPLY[t.i]:def.e+' '+def.t;
+  ctx.font='900 13px system-ui,sans-serif';
+  const bw=Math.min(W-24,ctx.measureText(tr(msg)).width+30);
+  rr(bx-bw/2,by-17,bw,34,16,'rgba(255,250,235,.96)','#d4af37',2);
+  txt(msg,bx,by,13,'#2a1a00','center',900)}}
+/* abas de modo dentro do DUELO: 1x1 | duplas (outra secao) */
+function drawDuelTabs(){const y=98,h=28,w1=W/2-20,w2=W/2-68;
+ button('goDuel','⚔ 1×1 DUEL',16,y,w1,h,12);
+ button('goPairs','💞 PAIR DUELS',20+w1,y,w2,h,12);
+ const ax=scene==='pairs'?20+w1:16,aw=scene==='pairs'?w2:w1;
+ rr(ax,y+h+2,aw,4,2,'#ffd700',null)}
+/* ---- DUELOS DE DUPLAS: sua dupla (2 cartas) contra a dupla rival,
+   dado decide os dois ataques, HP 90, sinergia de naipes diferentes.
+   Tocar nas suas cartas troca cada vaga da dupla. ---- */
+function duoPower(a,b){const pa=duelPower(a),pb=duelPower(b);
+ const sa=cardSuit(a.id)||BRIDE_SUIT[a.id],sb=cardSuit(b.id)||BRIDE_SUIT[b.id];
+ const synergy=(sa&&sb&&sa!==sb)?3:0;
+ return {base:pa.base+pb.base+synergy,synergy}}
+function newPairDuel(){S.pairHpMine=90;S.pairHpRival=90;S.pairRound=1;S.pairBusy=false;
+ let a=Math.floor(Math.random()*BRIDES.length),b=Math.floor(Math.random()*BRIDES.length);
+ if(b===a)b=(b+1)%BRIDES.length;S.pairRivalA=a;S.pairRivalB=b;
+ S.pairMsg='New pair duel! Tap ATTACK — the dice decides, then the rival duo rolls.';
+ S.lastAction='Pair duel started';return true}
+function pairAttack(){if(S.pairBusy||S.diceAnim>0)return false;
+ const A=BRIDES[S.pairA],B=BRIDES[S.pairB],RA=BRIDES[S.pairRivalA],RB=BRIDES[S.pairRivalB];
+ if(!brideUnlocked(A)||!brideUnlocked(B)){S.pairMsg='Your duo has a locked card — marry her first (MARRY), or CHANGE DUO.';
+  S.shake=.3;return false}
+ if(S.pairHpRival<=0||S.pairHpMine<=0){newPairDuel();return true}
+ S.pairBusy=true;const pw=duoPower(A,B);
+ const final=1+Math.floor(Math.random()*6);
+ S.pairMsg='🎲 Your duo rolls the dice…';
+ startDiceRoll(final,'pair-you',d=>{
+  let dmg=d===1?3:pw.base+d*2;const crit=d===6;
+  if(crit)dmg=Math.round(dmg*1.5);
+  S.pairHpRival=Math.max(0,S.pairHpRival-dmg);S.shake=Math.max(S.shake,.34);S.flash=.28;
+  shockwave(W/2,H*.3,'#ff5577',150,5);burst(W/2,H*.3,26,'shard','#ff8fab');
+  floaters.push({x:W/2,y:H*.22,s:'-'+dmg+' RIVAL DUO HP',life:1.3,size:24,color:'#ff8fab'});
+  S.pairMsg=d===1?`🎲 Rolled 1 — graze! Only ${dmg} damage.`
+   :crit?`🎲 Rolled 6 — CRITICAL! (${pw.base}+12)×1.5 = ${dmg} damage!`
+   :`🎲 Rolled ${d} → duo power ${pw.base}${pw.synergy?' (incl. +3 dual-suit synergy)':''} + ${d*2} = ${dmg} damage`;
+  sfx('hit');
+  if(S.pairHpRival<=0){S.pairBusy=false;S.pairWins++;
+   const reward=180+S.pairRound*25;S.credits+=reward;if(P)P.totalEarned=(Number(P.totalEarned)||0)+reward;
+   if(P){P.duelStats=P.duelStats||{wins:0,losses:0};P.duelStats.pairWins=(P.duelStats.pairWins||0)+1;markDirty()}
+   celebrate(W/2,H*.36);
+   S.pairMsg=`🏆 PAIR DUEL WON in round ${S.pairRound}! +${reward} credits +1 RUNE +1 ENVELOPE. Tap NEW PAIR DUEL.`;
+   grantReward('PAIR DUEL WON',{runes:1,envelopes:1});
+   S.lastAction='Pair duel won +'+reward;return}
+  setTimeout(()=>{
+   const rf=1+Math.floor(Math.random()*6);S.pairMsg+='  Rival duo rolls…';
+   startDiceRoll(rf,'pair-rival',rd=>{
+    let rdmg=rd===1?3:8+rd*2+Math.floor((brideLv(RA)+brideLv(RB))/2);
+    if(rd===6)rdmg=Math.round(rdmg*1.5);
+    S.pairHpMine=Math.max(0,S.pairHpMine-rdmg);S.shake=Math.max(S.shake,.3);
+    shockwave(W/2,H*.62,'#ff5577',140,5);burst(W/2,H*.62,22,'shard','#ff8fab');
+    floaters.push({x:W/2,y:H*.55,s:'-'+rdmg+' YOUR DUO HP',life:1.2,size:24,color:'#ff8fab'});
+    S.pairMsg+=rd===1?` Rival rolled 1 — graze, ${rdmg} damage.`
+     :rd===6?` Rival rolled 6 — CRITICAL, ${rdmg} damage!`
+     :` Rival rolled ${rd} → ${rdmg} damage to your duo.`;
+    S.pairRound++;S.pairBusy=false;
+    if(S.pairHpMine<=0){if(P){P.duelStats=P.duelStats||{wins:0,losses:0};
+      P.duelStats.pairLosses=(P.duelStats.pairLosses||0)+1;markDirty()}
+     S.pairMsg+=' 💔 Your duo lost — no credits lost. Tap NEW PAIR DUEL to retry.';
+     S.lastAction='Pair duel lost'}
+   })},650)});
+ return true}
+function drawPairs(now){drawBackdrop();buttons.length=0;goal();drawDuelTabs();
+ const A=BRIDES[S.pairA],B=BRIDES[S.pairB],RA=BRIDES[S.pairRivalA],RB=BRIDES[S.pairRivalB];
+ const compact=H<820,cw=compact?68:96,ch=cw/.5625;
+ const lx=W*.3,rx=W*.7;
+ txt('👹 RIVAL DUO',W/2,140,12,'#ff99aa','center',900);
+ txt(`Round ${S.pairRound} • Pair wins ${S.pairWins}`,16,140,10,'#9be7ff','left',900);
+ const rcy=150+ch/2;
+ drawCompleteCard(RA,lx,rcy,cw,ch,now,1,true,false);
+ drawCompleteCard(RB,rx,rcy,cw,ch,now,1,true,false);
+ fit('vs',W/2,rcy,46,40,.97,Math.sin(now/900)*.06,true);
+ const rhy=150+ch+8;
+ hpBar(W/2-130,rhy,260,S.pairHpRival,90,'#ff5577','RIVAL DUO HP');
+ const dy=rhy+(compact?70:72);
+ panel(W/2-150,dy-40,300,compact?76:88);
+ txt('🎲 THE DICE DECIDES BOTH ATTACKS',W/2,dy-26,11.5,'#ffe98a','center',900);
+ drawDice(W/2-88,dy+6,50,now);
+ const pw=duoPower(A,B);
+ txt(`Duo hit: ${pw.base} + dice×2`,W/2+52,dy-4,13,'#fff','center',900);
+ txt(pw.synergy?'+3 dual-suit synergy included':'same suit — no synergy',W/2+52,dy+15,10.5,'#9be7ff');
+ txt('6 = CRITICAL ×1.5',W/2+52,dy+32,11,'#ff9ec4');
+ const mhy=dy+48;
+ hpBar(W/2-130,mhy,260,S.pairHpMine,90,'#37d67a','YOUR DUO HP');
+ const mcy=mhy+26+ch/2;
+ drawCompleteCard(A,lx,mcy,cw,ch,now,brideUnlocked(A)?1:.6,true);
+ drawCompleteCard(B,rx,mcy,cw,ch,now,brideUnlocked(B)?1:.6,true);
+ buttons.push({id:'pairCycleA',x:lx-cw/2,y:mcy-ch/2,w:cw,h:ch});
+ buttons.push({id:'pairCycleB',x:rx-cw/2,y:mcy-ch/2,w:cw,h:ch});
+ drawTauntRow(now,H-204);
+ const words=S.pairMsg.split(' ');let line='',ly=H-148;
+ panel(14,ly-15,W-28,38);
+ words.forEach(wd=>{if((line+' '+wd).length>56){txt(line,W/2,ly,11.5,'#ffe98a');ly+=17;line=wd}
+  else line=line?line+' '+wd:wd});
+ if(line)txt(line,W/2,ly,11.5,'#ffe98a');
+ const bw=(W-52)/3;
+ button('pairAttack',S.pairBusy?'🎲 ROLLING…':(S.pairHpRival<=0||S.pairHpMine<=0?'↻ NEW PAIR DUEL':'⚔ ATTACK 🎲'),
+  16,H-124,bw,42,10.5);
+ button('pairChange','CHANGE DUO',20+bw,H-124,bw,42,11);
+ button('queue','ONLINE ▶',24+2*bw,H-124,bw,42,11);
+ drawTauntFx(now);nav()}
+
 function drawDuel(now){drawBackdrop();buttons.length=0;goal();
  const mine=BRIDES[S.duelCard],rival=BRIDES[S.duelRival];
- txt('⚔ DUEL 1×1 — DICE DECIDES',16,104,15,'#ffd700','left',900);
- txt(`Round ${S.duelRound} • Wins ${S.duelWins}`,W-64,104,11.5,'#ffe98a','right');
+ drawDuelTabs();
  /* cartas GRANDES lado a lado: rival esquerda, voce direita, VS no corredor */
  const cw=Math.min(146,(W-72)/2,Math.max(96,(H-580)*.5625)),ch=cw/.5625;
  const rx=W*.265,mx=W*.735,top=132,cy=top+ch/2;
- txt('👹 RIVAL',rx,top-8,12,'#ff99aa','center',900);
- txt('♥ YOU',mx,top-8,12,'#ffd700','center',900);
+ txt('👹 RIVAL',rx,top+ch+8,11,'#ff99aa','center',900);
+ txt('♥ YOU',mx,top+ch+8,11,'#ffd700','center',900);
  drawCompleteCard(rival,rx,cy,cw,ch,now,1,true,false); /* rival: sem marca locked */
  drawCompleteCard(mine,mx,cy,cw,ch,now,brideUnlocked(mine)?1:.6,true);
  fit('vs',W/2,cy,54,46,.97,Math.sin(now/900)*.06,true);
@@ -1334,32 +1484,33 @@ function drawDuel(now){drawBackdrop();buttons.length=0;goal();
  const mySuit=cardSuit(mine.id)||BRIDE_SUIT[mine.id]||'heart',rvSuit=cardSuit(rival.id)||BRIDE_SUIT[rival.id]||'sword';
  const suitName=k=>(SUIT_DEFS.find(d=>d[0]===k)||[])[1]||k;
  const suitImg=k=>(SUIT_DEFS.find(d=>d[0]===k)||[])[2];
- const dty=hy+62;panel(14,dty-32,W-28,72);
- txt('DUAL TYPE — 2 characters • 2 universes • 2 seals • 2 suits',W/2,dty-16,10,'#9be7ff','center',900);
- fit(BRIDE_LOGO[rival.id],W/2-118,dty-16,64,22,.95,0,false);fit(BRIDE_LOGO[mine.id],W/2+118,dty-16,64,22,.95,0,false);
- fit(suitImg(rvSuit),W/2-118,dty+8,34,34,.98,0,true);
- txt(suitName(rvSuit),W/2-118,dty+30,10,'#ff99aa','center',900);
- xfit('sigil-heart',W/2,dty+4,120,64,.98,0,true);
- txt('VS',W/2,dty+4,16,'#fff','center',900);
- fit(suitImg(mySuit),W/2+118,dty+8,34,34,.98,0,true);
- txt(suitName(mySuit),W/2+118,dty+30,10,'#ffd700','center',900);
+ const compact=H<820,dty=hy+(compact?52:56);panel(14,dty-30,W-28,66);
+ txt('DUAL TYPE — 2 characters • 2 universes • 2 seals • 2 suits',W/2,dty-15,10,'#9be7ff','center',900);
+ fit(BRIDE_LOGO[rival.id],W/2-118,dty-15,64,22,.95,0,false);fit(BRIDE_LOGO[mine.id],W/2+118,dty-15,64,22,.95,0,false);
+ fit(suitImg(rvSuit),W/2-118,dty+6,32,32,.98,0,true);
+ txt(suitName(rvSuit),W/2-118,dty+26,10,'#ff99aa','center',900);
+ xfit('sigil-heart',W/2,dty+2,116,60,.98,0,true);
+ txt('VS',W/2,dty+2,16,'#fff','center',900);
+ fit(suitImg(mySuit),W/2+118,dty+6,32,32,.98,0,true);
+ txt(suitName(mySuit),W/2+118,dty+26,10,'#ffd700','center',900);
  const mslots=cardSlots(mine.id);
- for(let i=0;i<5;i++){const gx=W/2-52+i*26,gy=dty+30;
+ for(let i=0;i<5;i++){const gx=W/2-52+i*26,gy=dty+24;
   ctx.beginPath();ctx.arc(gx,gy,10,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();
   ctx.strokeStyle=mslots[i]?'#ffd700':'rgba(255,215,0,.45)';ctx.lineWidth=1.6;ctx.stroke();
   if(mslots[i])fit(GEM_IMG[gemTypeOf(mslots[i])]||'gem'+i,gx,gy,16,16,.97);
   else txt('+',gx,gy,11,'#ffe98a','center',900)}
  /* dado grande no centro, formula legivel, sem sobrepor HP */
- const dy=hy+168;
- panel(W/2-150,dy-52,300,112);
- txt('🎲 THE DICE DECIDES BOTH ATTACKS',W/2,dy-36,11.5,'#ffe98a','center',900);
- drawDice(W/2-88,dy+2,56,now);
+ const dy=hy+(compact?132:138);
+ panel(W/2-150,dy-44,300,compact?84:96);
+ txt('🎲 THE DICE DECIDES BOTH ATTACKS',W/2,dy-30,11.5,'#ffe98a','center',900);
+ drawDice(W/2-88,dy+4,52,now);
+ drawTauntRow(now,dy+(compact?53:64));
  const pw=duelPower(mine);
  txt(`Your hit: ${pw.base} + dice×2`,W/2+52,dy-8,13,'#fff','center',900);
  txt('1 = graze 2 damage',W/2+52,dy+14,11,'#ff9ec4');
  txt('6 = CRITICAL ×1.5',W/2+52,dy+34,11,'#ff9ec4');
  /* mensagem do resultado */
- const words=S.duelMsg.split(' ');let line='',ly=H-196;
+ const words=S.duelMsg.split(' ');let line='',ly=H-190;
  panel(14,ly-16,W-28,58);
  words.forEach(wd=>{if((line+' '+wd).length>52){txt(line,W/2,ly,12,'#ffe98a');ly+=19;line=wd}
   else line=line?line+' '+wd:wd});
@@ -1369,8 +1520,8 @@ function drawDuel(now){drawBackdrop();buttons.length=0;goal();
   16,H-124,bw,46,11);
  button('duelChange','CHANGE CARD',20+bw,H-124,bw,46,11);
  button('queue','ONLINE ▶',24+2*bw,H-124,bw,46,11);
- txt('DUEL = 1 card vs 1 card, dice only. BATTLE = board + mana + hand.',W/2,H-140,10.5,'#9be7ff');
- nav()}
+ txt(`Round ${S.duelRound} • Wins ${S.duelWins} • DUEL = 1 card vs 1 card, dice only.`,W/2,H-134,10.5,'#9be7ff');
+ drawTauntFx(now);nav()}
 
 /* ---- BATTLE board / mana / dice ---- */
 function endBattle(result){if(S.battleOver)return false;
@@ -1847,9 +1998,9 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
      :/founder/i.test(it[0])?'Founder Pack: Boost + founder status'
      :/boost/i.test(it[0])?'Heart Boost: evolve cards faster':'Acceleration only — never final cards');
    txt(it[0],92,y+18,14,'#fff','left');
-   {let bt=benefit;ctx.font='800 10.5px system-ui,sans-serif';
-    while(bt.length>4&&ctx.measureText(tr(bt)).width>W-212)bt=bt.slice(0,-2);
-    txt(bt===benefit?bt:bt.trimEnd()+'…',92,y+38,10.5,'#ccc','left')}
+   {let bt=tr(benefit);ctx.font='800 10.5px system-ui,sans-serif';
+    const full=bt;while(bt.length>4&&ctx.measureText(bt).width>W-212)bt=bt.slice(0,-2);
+    txt(bt===full?bt:bt.trimEnd()+'…',92,y+38,10.5,'#ccc','left')}
    txt(it[1],92,y+55,13,'#ffd700','left');
    button('buy'+i,'BUY ⭐',W-112,y+13,76,40,13)});
   if(SHOP.length)txt(S.shopStatus,W/2,184+SHOP.length*74+12,11,'#eee');
@@ -1914,7 +2065,15 @@ const HELP={
   'ATTACK rolls YOUR dice: damage = base + dice×2.',
   'Dice 1 = graze (2). Dice 6 = CRITICAL ×1.5.',
   'Then the rival rolls their dice against you.','Win = credits +1 RUNE +1 ENVELOPE. No loss penalty.',
-  'DUAL TYPE banner = suits of both cards in this duel.'],
+  'DUAL TYPE banner = suits of both cards in this duel.',
+  'PAIR DUELS tab = your duo vs rival duo, HP 90.',
+  'TAUNT CARDS: tap a cartinha to provoke the rival.'],
+ pairs:['PAIR DUELS — DUO vs DUO','Your duo (2 cards) vs rival duo. HP 90.',
+  'ATTACK rolls YOUR dice: duo power + dice×2.',
+  'Different suits in your duo = +3 synergy.',
+  'Tap your cards or CHANGE DUO to swap the duo.',
+  'Win = credits +1 RUNE +1 ENVELOPE. No loss penalty.',
+  'TAUNT CARDS: tap a cartinha to provoke the rival.'],
  battle:['BATTLE — WIN WITH CARDS','Tap a hand card, then tap YOUR AREA.',
   'Play costs 2 mana. Dice + dual suit + gems add damage.',
   'Each card LV = +1 damage. Evolve in TAP/ALBUM.',
@@ -2032,7 +2191,7 @@ function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=D
   S.shake=Math.max(0,S.shake-2.4*DT)}
  S.energy=Math.min(energyMax(),S.energy+5*DT);if(P)P.energy=S.energy;
  updateFlip();updateDice();processCardTaps();
- ({tap:drawTap,marry:drawMarry,album:drawAlbum,duel:drawDuel,battle:drawBattle,forge:drawForge,more:drawMore}[scene]||drawTap)(now);
+ ({tap:drawTap,marry:drawMarry,album:drawAlbum,duel:drawDuel,pairs:drawPairs,battle:drawBattle,forge:drawForge,more:drawMore}[scene]||drawTap)(now);
  drawHelpButton(now);drawHelp();drawInventory(now);drawZoom(now);
  drawEnvelopeOverlay(now);drawMpQueue(now);drawRewardToast();
  drawParticles();drawBoostOverlay(now);hud();
@@ -2069,6 +2228,13 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='buyEnvelope')buyEnvelope();
  else if(id.startsWith('buySuit'))acquireSuitForCard(SUITS[+id.slice(7)][0],BRIDES[S.fuseB]);
  else if(id.startsWith('buy'))buyStars(+id.slice(3));
+ else if(id==='goDuel'){scene='duel';S.sceneAnim=reduced?1:0;sfx('tap')}
+ else if(id==='goPairs'){scene='pairs';S.sceneAnim=reduced?1:0;sfx('magic')}
+ else if(id.startsWith('taunt'))taunt(+id.slice(5));
+ else if(id==='pairAttack')pairAttack();
+ else if(id==='pairChange'){S.pairB=(S.pairB+1)%BRIDES.length;if(S.pairB===S.pairA)S.pairB=(S.pairB+1)%BRIDES.length;newPairDuel()}
+ else if(id==='pairCycleA'){S.pairA=(S.pairA+1)%BRIDES.length;if(S.pairA===S.pairB)S.pairA=(S.pairA+1)%BRIDES.length;sfx('tap')}
+ else if(id==='pairCycleB'){S.pairB=(S.pairB+1)%BRIDES.length;if(S.pairB===S.pairA)S.pairB=(S.pairB+1)%BRIDES.length;sfx('tap')}
  else if(id==='duelAttack')duelAttack();
  else if(id==='duelChange'){S.duelCard=(S.duelCard+1)%BRIDES.length;S.albumCard=S.duelCard;newDuel()}
  else if(id==='zoomPrev')zoomNav(-1);
@@ -2163,7 +2329,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
   celebrate:+S.celebrate.toFixed(2),flipT:S.flipT,shake:+S.shake.toFixed(2)}),
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
- flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
+ flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,pairAttack,newPairDuel,taunt,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
  forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
