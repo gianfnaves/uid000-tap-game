@@ -70,6 +70,7 @@ function watchRewardAd(kind){kind=['envelope','gem','summon'].includes(kind)?kin
  return true} /* direct Mini App link (bot @copieimeupromptbot) */
 let miniTapBox={x:0,y:0,w:0,h:0};
 const TG=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
+const IS_TG=!!(TG&&TG.initData);
 const SELFTEST=new URLSearchParams(location.search).has('selftest');
 let W=0,H=0,DPR=1,scene='tap',morePanel='shop',forgePanel='fusion',DT=1/60,STEP=1;
 let tutorialStep=-1,helpOpen=false,helpSeen=false,invOpen=false,catSel='ALL',catPage=0,catDetail=null;
@@ -232,11 +233,14 @@ const LANG_PAIRS=[['pt','en'],['es','ru'],['fr','de'],['it','ja'],
  ['ko','zh'],['ar','hi'],['tr','pl'],['nl','sv']];
 const LANG_CODES=LANG_PAIRS.flat();
 let lang='en',langPair=0,langFan=false;
-try{const sv=localStorage.getItem('uid000-lang');if(LANG_CODES.includes(sv))lang=sv}catch(e){}
+/* Web/itch (gringa) nasce EN puro; Telegram mantem a lingua salva do usuario.
+   Chaves separadas: escolha PT no Telegram nao vaza para o itch/web. */
+const LANG_KEY=IS_TG?'uid000-lang':'uid000-web-lang';
+try{const sv=localStorage.getItem(LANG_KEY);if(LANG_CODES.includes(sv))lang=sv}catch(e){}
 langPair=Math.max(0,LANG_PAIRS.findIndex(pr=>pr.includes(lang)));
 function setLang(l){if(!LANG_CODES.includes(l))return;lang=l;
  langPair=Math.max(0,LANG_PAIRS.findIndex(pr=>pr.includes(l)));
- try{localStorage.setItem('uid000-lang',l)}catch(e){}}
+ try{localStorage.setItem(LANG_KEY,l)}catch(e){}}
 /* linhas: [EN,PT,ES,RU,FR,DE,IT,JA,KO,ZH,AR,HI,TR,PL,NL,SV] */
 const LANG_ORDER=['pt','es','ru','fr','de','it','ja','ko','zh','ar','hi','tr','pl','nl','sv'];
 const I18N_ROWS=[
@@ -250,7 +254,7 @@ const I18N_ROWS=[
 ['ENVELOPES','ENVELOPES','SOBRES','КОНВЕРТЫ','ENVELOPPES','UMSCHLÄGE','BUSTE','封筒','봉투','信封','مظاريف','लिफाफे','ZARFLAR','KOPERTY','ENVELOPPEN','KUVERT'],
 ['ENERGY','ENERGIA','ENERGÍA','ЭНЕРГИЯ','ÉNERGIE','ENERGIE','ENERGIA','エネルギー','에너지','能量','طاقة','ऊर्जा','ENERJİ','ENERGIA','ENERGIE','ENERGI'],
 ['HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP','HEART TAP'],
-['TAP TO MARRY','TOQUE PARA CASAR','TOCA PARA CASARTE','НАЖМИ, ЧТОБЫ ЖЕНИТЬСЯ','TOUCHE POUR ÉPOUSER','TIPPEN ZUM HEIRATEN','TOCCA PER SPOSARTI','タップして結婚','탭하여 결혼','点击结婚','انقر للزواج','शादी के लिए टैप करें','EVLENMEK İÇİN DOKUN','DOTKNIJ, ABY SIĘ OŻENIĆ','TIK OM TE TROUWEN','TRYCK FÖR ATT GIFTA DIG'],
+['TAP TO MARRIED','TOQUE PARA CASAR','TOCA PARA CASARTE','НАЖМИ, ЧТОБЫ ЖЕНИТЬСЯ','TOUCHE POUR ÉPOUSER','TIPPEN ZUM HEIRATEN','TOCCA PER SPOSARTI','タップして結婚','탭하여 결혼','点击结婚','انقر للزواج','शादी के लिए टैप करें','EVLENMEK İÇİN DOKUN','DOTKNIJ, ABY SIĘ OŻENIĆ','TIK OM TE TROUWEN','TRYCK FÖR ATT GIFTA DIG'],
 ['HOW TO EVOLVE','COMO EVOLUIR','CÓMO EVOLUCIONAR','КАК РАЗВИВАТЬСЯ','COMMENT ÉVOLUER','SO ENTWICKELST DU DICH','COME EVOLVERE','進化の方法','진화 방법','如何进化','كيفية التطور','विकास कैसे करें','NASIL GELİŞİLİR','JAK EWOLUOWAĆ','HOE TE EVOLUEREN','HUR DU UTVECKLAS'],
 ['SHOP','LOJA','TIENDA','МАГАЗИН','BOUTIQUE','SHOP','NEGOZIO','ショップ','상점','商店','متجر','दुकान','MAĞAZA','SKLEP','WINKEL','BUTIK'],
 ['CARDS','CARTAS','CARTAS','КАРТЫ','CARTES','KARTEN','CARTE','カード','카드','卡牌','بطاقات','कार्ड','KARTLAR','KARTY','KAARTEN','KORT'],
@@ -759,25 +763,94 @@ async function bootPlayer(){
   P=d.state;P.unlocked=P.unlocked||[];P.cardLevels=P.cardLevels||{};
   P.gems=P.gems||{};P.cardGems=P.cardGems||{};P.cardEnchants=P.cardEnchants||{};
   P.fusedCards=P.fusedCards||[];P.fusedWith=P.fusedWith||[];P.forgeLog=P.forgeLog||[];ensureEconomy();
-  syncFromServer();gate='ready';S.lastAction='Real progress loaded';refreshOnline()}
+  syncFromServer();await waitImages();gate='ready';S.lastAction='Real progress loaded';refreshOnline()}
  catch(e){gate='error';gateMsg='Could not load your progress ('+e.message+'). Nothing was faked or overwritten.'}}
-function drawGate(now){ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H); /* loading limpo: sem fundo de carta atras do coracao (Giancarlo 22/12) */
- ctx.save();ctx.strokeStyle='#d4af37';ctx.lineWidth=5;ctx.beginPath();ctx.arc(W/2,H*.3,74,0,6.29);ctx.stroke();ctx.restore();
- txt('💍',W/2,H*.3,64,'#ffd700','center',900);
- txt('UID-000',W/2,H*.3+128,30,'#ffd700','center',900);
- txt(gate==='loading'?'LOADING…':gate==='telegram'?'OPEN IN TELEGRAM':'CONNECTION ERROR',
-  W/2,H*.3+168,19,'#fff','center',900);
- const words=gateMsg.split(' ');let line='',ly=H*.3+202;
- words.forEach(w=>{if((line+' '+w).length>34){txt(line,W/2,ly,14,'#eee');ly+=22;line=w}
-  else line=line?line+' '+w:w});
- if(line)txt(line,W/2,ly,14,'#eee');
- txt(S.apiStatus,W/2,ly+44,12,'#9be7ff');
+/* LOADING (Giancarlo 23/12): coracao dourado animado, Who is UID-000?
+   grande, TAP TO MARRIED embaixo, barra REAL das imagens (loaded/total),
+   dica voto/GUIDE, fundo escuro limpo SEM fundo de carta, linguas puras.
+   TAP TO MARRIED e Who is UID-000? sao marca: nao traduzem. */
+const LOAD_I18N={
+ en:{loading:'LOADING…',images:'Loading images',tip:'Vote APPROVE or FREAK OUT • Comment GUIDE on Instagram',open:'OPEN IN TELEGRAM',error:'CONNECTION ERROR',retry:'RETRY',play:'▶ OPEN IN TELEGRAM — PLAY',msg:'Loading your real progress…',msgTg:'Open inside Telegram to play with your real progress.',msgErr:'Could not load your progress. Nothing was faked or overwritten.',foot:'No fake scoreboard. Your level, Boost and credits come from the server.'},
+ pt:{loading:'CARREGANDO…',images:'Carregando imagens',tip:'Vote APROVA ou SURTA • Comente GUIDE no Instagram',open:'ABRIR NO TELEGRAM',error:'ERRO DE CONEXÃO',retry:'TENTAR DE NOVO',play:'▶ ABRIR NO TELEGRAM — JOGAR',msg:'Carregando seu progresso real…',msgTg:'Abra dentro do Telegram para jogar com seu progresso real.',msgErr:'Não foi possível carregar seu progresso. Nada foi fingido nem sobrescrito.',foot:'Sem placar falso. Seu nível, Boost e créditos vêm do servidor.'},
+ es:{loading:'CARGANDO…',images:'Cargando imágenes',tip:'Vota APRUEBA o ALUCINA • Comenta GUIDE en Instagram',open:'ABRIR EN TELEGRAM',error:'ERROR DE CONEXIÓN',retry:'REINTENTAR',play:'▶ ABRIR EN TELEGRAM — JUGAR',msg:'Cargando tu progreso real…',msgTg:'Abre dentro de Telegram para jugar con tu progreso real.',msgErr:'No se pudo cargar tu progreso. Nada fue fingido ni sobrescrito.',foot:'Sin marcador falso. Tu nivel, Boost y créditos vienen del servidor.'},
+ ru:{loading:'ЗАГРУЗКА…',images:'Загрузка изображений',tip:'Голосуй ОДОБРЯЮ или ШОК • Пиши GUIDE в Instagram',open:'ОТКРЫТЬ В TELEGRAM',error:'ОШИБКА СОЕДИНЕНИЯ',retry:'ПОВТОРИТЬ',play:'▶ ОТКРЫТЬ В TELEGRAM — ИГРАТЬ',msg:'Загружаем твой настоящий прогресс…',msgTg:'Открой внутри Telegram, чтобы играть со своим прогрессом.',msgErr:'Не удалось загрузить прогресс. Ничего не подделано и не перезаписано.',foot:'Без фальшивого счёта. Уровень, Boost и кредиты — с сервера.'},
+ fr:{loading:'CHARGEMENT…',images:'Chargement des images',tip:'Vote APPROUVE ou FREAK OUT • Commente GUIDE sur Instagram',open:'OUVRIR DANS TELEGRAM',error:'ERREUR DE CONNEXION',retry:'RÉESSAYER',play:'▶ OUVRIR DANS TELEGRAM — JOUER',msg:'Chargement de ta progression réelle…',msgTg:'Ouvre dans Telegram pour jouer avec ta progression réelle.',msgErr:'Impossible de charger ta progression. Rien n’a été inventé ni écrasé.',foot:'Aucun faux score. Niveau, Boost et crédits viennent du serveur.'},
+ de:{loading:'LÄDT…',images:'Bilder laden',tip:'Stimme APPROVE oder FREAK OUT • Kommentiere GUIDE auf Instagram',open:'IN TELEGRAM ÖFFNEN',error:'VERBINDUNGSFEHLER',retry:'ERNEUT VERSUCHEN',play:'▶ IN TELEGRAM ÖFFNEN — SPIELEN',msg:'Dein echter Fortschritt lädt…',msgTg:'Öffne in Telegram, um mit deinem echten Fortschritt zu spielen.',msgErr:'Fortschritt konnte nicht geladen werden. Nichts wurde gefälscht oder überschrieben.',foot:'Keine falsche Bestenliste. Level, Boost und Credits kommen vom Server.'},
+ it:{loading:'CARICAMENTO…',images:'Caricamento immagini',tip:'Vota APPROVA o IMPAZZISCI • Commenta GUIDE su Instagram',open:'APRI IN TELEGRAM',error:'ERRORE DI CONNESSIONE',retry:'RIPROVA',play:'▶ APRI IN TELEGRAM — GIOCA',msg:'Caricamento dei tuoi progressi reali…',msgTg:'Apri dentro Telegram per giocare con i tuoi progressi reali.',msgErr:'Impossibile caricare i progressi. Nulla è stato inventato o sovrascritto.',foot:'Nessuna classifica falsa. Livello, Boost e crediti arrivano dal server.'},
+ ja:{loading:'読み込み中…',images:'画像を読み込み中',tip:'APPROVE か FREAK OUT に投票 • Instagramで GUIDE とコメント',open:'TELEGRAMで開く',error:'接続エラー',retry:'再試行',play:'▶ TELEGRAMで開く — プレイ',msg:'本当の進捗を読み込み中…',msgTg:'本当の進捗で遊ぶにはTelegram内で開いてください。',msgErr:'進捗を読み込めませんでした。何も偽造・上書きされていません。',foot:'偽のスコアはありません。レベル・Boost・クレジットはサーバーから。'},
+ ko:{loading:'로딩 중…',images:'이미지 로딩 중',tip:'APPROVE 또는 FREAK OUT 투표 • Instagram에 GUIDE 댓글',open:'TELEGRAM에서 열기',error:'연결 오류',retry:'다시 시도',play:'▶ TELEGRAM에서 열기 — 플레이',msg:'실제 진행 상황을 불러오는 중…',msgTg:'실제 진행 상황으로 플레이하려면 Telegram 안에서 여세요.',msgErr:'진행 상황을 불러오지 못했습니다. 위조되거나 덮어쓴 것은 없습니다.',foot:'가짜 점수판 없음. 레벨, Boost, 크레딧은 서버에서 옵니다.'},
+ zh:{loading:'加载中…',images:'正在加载图片',tip:'投票 APPROVE 或 FREAK OUT • 在 Instagram 评论 GUIDE',open:'在 TELEGRAM 打开',error:'连接错误',retry:'重试',play:'▶ 在 TELEGRAM 打开 — 开始',msg:'正在加载你的真实进度…',msgTg:'在 Telegram 内打开，用你的真实进度游玩。',msgErr:'无法加载你的进度。没有任何伪造或覆盖。',foot:'没有假排行榜。等级、Boost 和积分来自服务器。'},
+ ar:{loading:'جارٍ التحميل…',images:'تحميل الصور',tip:'صوّت APPROVE أو FREAK OUT • علّق GUIDE في Instagram',open:'افتح في TELEGRAM',error:'خطأ في الاتصال',retry:'حاول مجددًا',play:'▶ افتح في TELEGRAM — العب',msg:'جارٍ تحميل تقدّمك الحقيقي…',msgTg:'افتح داخل Telegram للعب بتقدّمك الحقيقي.',msgErr:'تعذّر تحميل تقدّمك. لم يتم تزييف أو استبدال أي شيء.',foot:'لا لوحة نتائج مزيفة. المستوى وBoost والرصيد من الخادم.'},
+ hi:{loading:'लोड हो रहा है…',images:'तस्वीरें लोड हो रही हैं',tip:'APPROVE या FREAK OUT वोट करें • Instagram पर GUIDE कमेंट करें',open:'TELEGRAM में खोलें',error:'कनेक्शन त्रुटि',retry:'फिर कोशिश करें',play:'▶ TELEGRAM में खोलें — खेलें',msg:'आपकी असली प्रगति लोड हो रही है…',msgTg:'अपनी असली प्रगति से खेलने के लिए Telegram के अंदर खोलें।',msgErr:'आपकी प्रगति लोड नहीं हो सकी। कुछ भी नकली या बदला नहीं गया है।',foot:'कोई नकली स्कोरबोर्ड नहीं। लेवल, Boost और क्रेडिट सर्वर से आते हैं।'},
+ tr:{loading:'YÜKLENİYOR…',images:'Görseller yükleniyor',tip:'APPROVE veya FREAK OUT oyla • Instagram’da GUIDE yorumla',open:'TELEGRAM’DA AÇ',error:'BAĞLANTI HATASI',retry:'TEKRAR DENE',play:'▶ TELEGRAM’DA AÇ — OYNA',msg:'Gerçek ilerlemen yükleniyor…',msgTg:'Gerçek ilerlemenle oynamak için Telegram içinde aç.',msgErr:'İlerlemen yüklenemedi. Hiçbir şey uydurulmadı veya üzerine yazılmadı.',foot:'Sahte skor yok. Seviye, Boost ve krediler sunucudan gelir.'},
+ pl:{loading:'ŁADOWANIE…',images:'Ładowanie obrazów',tip:'Głosuj APPROVE albo FREAK OUT • Skomentuj GUIDE na Instagramie',open:'OTWÓRZ W TELEGRAMIE',error:'BŁĄD POŁĄCZENIA',retry:'SPRÓBUJ PONOWNIE',play:'▶ OTWÓRZ W TELEGRAMIE — GRAJ',msg:'Ładowanie twojego prawdziwego postępu…',msgTg:'Otwórz w Telegramie, aby grać ze swoim prawdziwym postępem.',msgErr:'Nie udało się wczytać postępu. Nic nie zostało sfałszowane ani nadpisane.',foot:'Bez fałszywej tabeli. Poziom, Boost i kredyty pochodzą z serwera.'},
+ nl:{loading:'LADEN…',images:'Afbeeldingen laden',tip:'Stem APPROVE of FREAK OUT • Reageer GUIDE op Instagram',open:'OPEN IN TELEGRAM',error:'VERBINDINGSFOUT',retry:'OPNIEUW',play:'▶ OPEN IN TELEGRAM — SPEEL',msg:'Je echte voortgang laden…',msgTg:'Open in Telegram om met je echte voortgang te spelen.',msgErr:'Je voortgang kon niet laden. Niets is nep of overschreven.',foot:'Geen nep-scorebord. Level, Boost en credits komen van de server.'},
+ sv:{loading:'LADDAR…',images:'Laddar bilder',tip:'Rösta APPROVE eller FREAK OUT • Kommentera GUIDE på Instagram',open:'ÖPPNA I TELEGRAM',error:'ANSLUTNINGSFEL',retry:'FÖRSÖK IGEN',play:'▶ ÖPPNA I TELEGRAM — SPELA',msg:'Laddar dina riktiga framsteg…',msgTg:'Öppna i Telegram för att spela med dina riktiga framsteg.',msgErr:'Kunde inte ladda dina framsteg. Inget har förfalskats eller skrivits över.',foot:'Ingen falsk resultattavla. Nivå, Boost och krediter kommer från servern.'}};
+function loadTxt(){return LOAD_I18N[lang]||LOAD_I18N.en}
+let maskedHeart=null;
+function waitImages(){return new Promise(res=>{const t0=Date.now();
+ const tick=()=>{if(loaded>=total||Date.now()-t0>12000)return res();setTimeout(tick,90)};tick()})}
+function drawGate(now){const L=loadTxt();
+ ctx.fillStyle='#070510';ctx.fillRect(0,0,W,H); /* fundo escuro limpo: SEM fundo de carta */
+ const cx=W/2,u=clamp(H/800,.7,1.05);
+ const glow=ctx.createRadialGradient(cx,H*.27,10,cx,H*.27,Math.min(W,H)*.62);
+ glow.addColorStop(0,'rgba(255,190,60,.30)');glow.addColorStop(.45,'rgba(150,60,140,.14)');
+ glow.addColorStop(1,'rgba(7,5,16,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ /* coracao dourado aprovado, batida dupla animada + aneis + orbitas */
+ const heartCy=H*.255,heartSize=Math.min(W*.54,205*u);
+ const ph=reduced?0:(now%1100)/1100;
+ const beat=reduced?0:.055*Math.exp(-Math.pow((ph-.08)/.07,2))+.04*Math.exp(-Math.pow((ph-.30)/.07,2));
+ ctx.save();ctx.strokeStyle='rgba(212,175,55,.85)';ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(cx,heartCy,heartSize*.62*(1+beat*.5),0,6.29);ctx.stroke();
+ ctx.strokeStyle='rgba(255,215,0,.28)';ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(cx,heartCy,heartSize*.74*(1+beat*.35),0,6.29);ctx.stroke();ctx.restore();
+ if(!reduced){const orb=['suitHeart','suitGold','suitSword','suitTool'];
+  orb.forEach((k,i)=>{const a=now/2600+i*Math.PI/2;
+   fit(k,cx+Math.cos(a)*heartSize*.76,heartCy+Math.sin(a)*heartSize*.54,24*u,24*u,.95,0,true)})}
+ /* coracao sem retangulo: mascara radial apaga as bordas da peca */
+ const hi=ready('heart');
+ if(hi&&!maskedHeart){maskedHeart=document.createElement('canvas');
+  maskedHeart.width=maskedHeart.height=512;const mg=maskedHeart.getContext('2d');
+  mg.drawImage(hi,0,0,512,512);mg.globalCompositeOperation='destination-in';
+  const rg=mg.createRadialGradient(256,256,120,256,256,256);
+  rg.addColorStop(0,'rgba(0,0,0,1)');rg.addColorStop(.72,'rgba(0,0,0,1)');
+  rg.addColorStop(1,'rgba(0,0,0,0)');mg.fillStyle=rg;mg.fillRect(0,0,512,512)}
+ ctx.save();ctx.translate(cx,heartCy);ctx.scale(1+beat,1-beat*.55);ctx.translate(-cx,-heartCy);
+ if(maskedHeart){const ms=heartSize*1.18;ctx.drawImage(maskedHeart,cx-ms/2,heartCy-ms/2,ms,ms)}
+ else txt('♥',cx,heartCy,heartSize*.8,'#ffd700','center',900);
+ ctx.restore();
+ const raw=(s,x,y,size,color)=>{let fs=size;ctx.font=`900 ${fs}px system-ui,sans-serif`;
+  while(fs>9&&ctx.measureText(s).width>W-28){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillText(s,x,y+2);ctx.fillStyle=color;ctx.fillText(s,x,y)};
+ let y=heartCy+heartSize*.62+34*u;
+ raw('Who is UID-000?',cx,y,Math.min(44,W*.105),'#ffd700');y+=40*u;
+ raw('TAP TO MARRIED',cx,y,Math.min(28,W*.068),'#fff3c4');y+=42*u;
+ raw(gate==='loading'?L.loading:gate==='telegram'?L.open:L.error,cx,y,19,'#ffffff');y+=30*u;
+ /* barra REAL: loaded/total das imagens do jogo (erro conta como tentada) */
+ const bw=Math.min(W-64,348),bx=cx-bw/2,bh=24,frac=total?clamp(loaded/total,0,1):0;
+ rr(bx,y,bw,bh,bh/2,'rgba(2,2,8,.9)','#d4af37',2);
+ if(frac>0){const fw=Math.max(bh-6,(bw-6)*frac),g=ctx.createLinearGradient(bx,0,bx+bw,0);
+  g.addColorStop(0,'#ff5f8f');g.addColorStop(.55,'#ffb347');g.addColorStop(1,'#ffd700');
+  rr(bx+3,y+3,fw,bh-6,(bh-6)/2,g,null);
+  ctx.save();ctx.globalAlpha=.35;rr(bx+6,y+5,Math.max(0,fw-8),(bh-6)*.38,(bh-6)/3,'#fff',null);ctx.restore()}
+ raw(Math.round(frac*100)+'%',cx,y+bh/2,13,'#ffffff');y+=bh+24*u;
+ raw(L.images+' '+loaded+'/'+total+(errors?'  ⚠ '+errors:''),cx,y,13.5,'#9be7ff');y+=30*u;
+ const msg=gate==='loading'?L.msg:gate==='telegram'?L.msgTg:L.msgErr;
+ const words=msg.split(' ');let line='';
+ const wrap=()=>{if(line){raw(line,cx,y,14,'#eeeeee');y+=22*u;line=''}};
+ words.forEach(w=>{ctx.font='900 14px system-ui,sans-serif';
+  if(line&&ctx.measureText(line+' '+w).width>W-56)wrap();
+  line=line?line+' '+w:w});wrap();
  if(gate==='telegram'){const pulse=reduced?0:Math.sin(now/320)*3;
-  button('openTelegram','▶ OPEN IN TELEGRAM — PLAY',W/2-150,ly+66+pulse*.3,300,56,16);
-  txt('@copieimeupromptbot',W/2,ly+146,13,'#9be7ff','center',900)}
- if(gate==='error')button('retryBoot','RETRY',W/2-80,ly+66,160,42,14);
- txt('No fake scoreboard. Your level, Boost and credits',W/2,H-96,12,'#ccc');
- txt('come from the server, inside Telegram.',W/2,H-74,12,'#ccc')}
+  button('openTelegram',L.play,cx-150,y+8+pulse*.3,300,54,15);
+  raw('@copieimeupromptbot',cx,y+84,13,'#9be7ff')}
+ if(gate==='error')button('retryBoot',L.retry,cx-90,y+8,180,44,14);
+ /* dica voto/GUIDE + rodape honesto, faixa reservada no pe, sem colidir */
+ const tipY=H-64*u;
+ rr(18,tipY-24*u,W-36,44*u,16,'rgba(5,5,12,.82)','#d4af37',1.6);
+ raw(L.tip,cx,tipY-2*u,13,'#ffe98a');
+ raw(L.foot,cx,H-16*u,10.5,'#bbbbbb')}
 function hud(){ /* TOPO FIXO: mesmo HUD em toda secao/tela, desenhado por ultimo */
  ensureEconomy();
  rr(8,8,W-16,66,18,'rgba(5,5,10,.92)','#d4af37',2.5);
@@ -1262,7 +1335,7 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
  ctx.restore();
  if(S.combo>=3)txt(`🔥 COMBO ×${S.combo}`,cx,cy-size/2-26,
   19+Math.min(9,S.combo*.3)+Math.sin(now/150)*1.6,'#ffb347','center',900);
- txtFit('TAP TO MARRY',cx,cy+size/2+30,25,W-90,'#ffd700','center',900,10);
+ txtFit('TAP TO MARRIED',cx,cy+size/2+30,25,W-90,'#ffd700','center',900,10);
  txtFit(`Taps ${S.taps} • Combo ×${S.combo} • +${tapMult()*(weddingActive()?2:1)} credits/tap`,cx,cy+size/2+58,13,W-40,'#eee','center',800,7);
  const eb=BRIDES[S.albumCard],elv=brideLv(eb),egi=gradeIdx(elv);
  const ecost=Math.max(1,elv),enext=egi<14?GRADES[egi+1]:null;
