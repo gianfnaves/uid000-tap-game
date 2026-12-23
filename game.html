@@ -28,17 +28,17 @@ const TELEGRAM_URL='https://t.me/copieimeupromptbot?startapp';
 /* ADS RECOMPENSADO (Giancarlo 23/12): opcional, sem banner, sem Pay to Win.
    Preencher IDs quando as contas aprovarem; vazio = botao honesto "em breve",
    nunca anuncio fingido nem recompensa sem exibicao completa confirmada.
-   Telegram: AdsGram blockId 67439 ligado 23/12 (moderacao AdsGram pendente:
-   se recusar/sem inventario, fail honesto sem recompensa). Web: rede rewarded compativel.
+   Telegram: AdsGram blockId 67439 cadastrado, mas INATIVO em moderacao 23/12:
+   active:false impede chamar o SDK e evita alerta tecnico ao jogador; so ativar apos aprovacao. Web: rede rewarded compativel.
    APK: AdMob rewarded unit id (ponte nativa window.UID000NativeAds.showRewarded). */
-const ADS_CONFIG={enabled:true,telegram:{provider:'adsgram',blockId:'67439'},
+const ADS_CONFIG={enabled:true,telegram:{provider:'adsgram',blockId:'67439',active:false},
  web:{provider:'',blockId:''},apk:{provider:'admob',rewardedUnitId:''},
  rewardBoost:1,rewardEnvelope:1,rewardGem:1,dailyCap:5,cooldownSeconds:60};
 let adBusy=false,adController=null;
 function adPlatform(){if(window.UID000NativeAds&&window.UID000NativeAds.showRewarded)return'apk';
  return (TG&&TG.initData)?'telegram':'web'}
 function adConfigured(){const c=ADS_CONFIG[adPlatform()];
- return !!(ADS_CONFIG.enabled&&c&&(c.blockId||c.rewardedUnitId))}
+ return !!(ADS_CONFIG.enabled&&c&&c.active!==false&&(c.blockId||c.rewardedUnitId))}
 function adStateToday(){try{const k='uid000-ads-'+new Date().toISOString().slice(0,10);
   return JSON.parse(localStorage.getItem(k)||'{"count":0,"last":0}')}catch(e){return{count:0,last:0}}}
 function adSaveToday(st){try{localStorage.setItem('uid000-ads-'+new Date().toISOString().slice(0,10),JSON.stringify(st))}catch(e){}}
@@ -64,7 +64,7 @@ function watchRewardAd(kind){kind=['envelope','gem','summon'].includes(kind)?kin
   if(adPlatform()==='apk'){Promise.resolve(window.UID000NativeAds.showRewarded(ADS_CONFIG.apk.rewardedUnitId))
     .then(r=>{adBusy=false;(r&&(r.done||r.rewarded))?grant():fail()}).catch(()=>{adBusy=false;fail()})}
   else if(adPlatform()==='telegram'&&window.Adsgram){
-   if(!adController)adController=window.Adsgram.init({blockId:ADS_CONFIG.telegram.blockId});
+   if(!adController)adController=window.Adsgram.init({blockId:ADS_CONFIG.telegram.blockId,debug:false,debugConsole:false});
    adController.show().then(r=>{adBusy=false;(r&&r.done)?grant():fail()}).catch(()=>{adBusy=false;fail()})}
   else{adBusy=false;fail()}
  }catch(e){adBusy=false;fail()}
@@ -637,7 +637,8 @@ function ensureEconomy(){if(!P)return;
  if(!P.suitTokens){P.suitTokens={heart:1,gold:1,sword:1,tool:1}}
  SUIT_DEFS.forEach(d=>{if(P.suitTokens[d[0]]==null)P.suitTokens[d[0]]=0});
  if(P.envelopesOpened==null)P.envelopesOpened=0;
- if(!P.cardSuits)P.cardSuits={} /* naipe adquirido por carta individual */}
+ if(!P.cardSuits)P.cardSuits={} /* naipe adquirido por carta individual */
+ if(!P.followerCards||typeof P.followerCards!=='object')P.followerCards={claims:{},history:[],bannerDay:'',title:false}}
 function toast(msg){rewardToast=msg;rewardToastT=2.6;
  floaters.push({x:W/2,y:H*.22,s:msg,life:1.6,size:21,color:'#ffe98a'})}
 function grantReward(source,opts={}){if(!P)return '';
@@ -1166,7 +1167,8 @@ function drawCatalogBig(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
  /* mesmo padrao da noiva fixa, com status completo (Giancarlo 23/12);
     custo/MAX preservados na linha do universo, nada removido */
  const sub=c.world+' • '+c.cat+(c.cat==='MAX'?' — marry the base card'
-  :owned?'':seasonBrideLocked(c)?' • 🔒 SEASON DEC 25':' • '+c.cost+' credits to unlock');
+  :owned?'':seasonBrideLocked(c)?' • 🔒 SEASON DEC 25':' • '+c.cost+' credits to unlock')
+  +(typeof followerSealForCard==='function'&&followerSealForCard(c.id)?' • ★ FOLLOWER':'');
  drawCardFront({id:c.id,name:c.name,img:catImg(c),sub,lv,owned,
   frameAlpha:owned?1:.92,photoAlpha:owned?1:.85,locked:!owned},cx,cy,w,h,now,1)}
 function drawCatalogBack(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
@@ -1448,6 +1450,257 @@ function drawSeasonPanel(now){if(!seasonOpen||!P)return;
  button('seasonClose','✕',cx+10,cy+10,42,42,16,10);
  button('seasonClose','OK',pcx-70,cy+ch-42*k,140,34*k,14,20)}
 
+/* ===== CARTA EXCLUSIVA DE SEGUIDOR (Giancarlo 23/12 13:47, modelos
+   aprovados carta-exclusiva-seguidor-23dez) =====
+   Seguir em qualquer rede = 1 carta em edicao exclusiva de seguidor:
+   6 redes, 6 carimbos, 6 edicoes da semana JoJo vs Jujutsu (artes ja
+   aprovadas do catalogo). A exclusividade e o SELO FOLLOWER + titulo
+   FIRST FOLLOWER: o poder e IDENTICO ao da carta farmavel normal
+   (sem Pay to Win, sem vantagem). Resgate com a palavra-codigo da
+   semana da rede (rotativa por semana ISO, constantes abaixo),
+   1 resgate por jogador por rede por edicao, estado em
+   P.followerCards salvo inteiro no servidor como o resto do jogo.
+   Resgatar desbloqueia a carta base se o jogador ainda nao a tiver
+   (+ selo); quem ja tem ganha so o selo, sem duplicar poder.
+   Verificacao honesta: nenhuma rede externa confirma "segue" para o
+   jogo; e confianca + 1 resgate por conta, como aprovado. A trava
+   DEC25 de compra/invocacao das noivas JoJo/Jujutsu segue intacta;
+   o resgate de seguidor e o caminho aprovado desta edicao. */
+const FOLLOWER_EDITION='2026-jojo-jujutsu-1';
+const FOLLOWER_NETWORKS=[
+ {id:'instagram',label:'Instagram',short:'IG',card:'jolyne',color:'#ff5f8f',url:'https://www.instagram.com/copiemeuprompt'},
+ {id:'telegram',label:'Telegram',short:'TG',card:'yuji',color:'#4db8ff',url:'https://t.me/copieimeupromptbot'},
+ {id:'tiktok',label:'TikTok',short:'TT',card:'gojo',color:'#2fe0d8',url:'https://www.tiktok.com/@copiemeuprompt'},
+ {id:'x',label:'X',short:'X',card:'meimei',color:'#e8e8e8',url:'https://x.com/copiemeuprompt'},
+ {id:'threads',label:'Threads',short:'TH',card:'lisalisa',color:'#c792ff',url:'https://www.threads.net/@copiemeuprompt'},
+ {id:'youtube',label:'YouTube',short:'YT',card:'utahime',color:'#ff4d4d',url:'https://www.youtube.com/@copiemeuprompt'}];
+/* Palavras-codigo por rede: 8 por rede, rotacao semanal ISO.
+   codigo da semana = lista[(semanaISO + indiceDaRede*3) % 8].
+   A palavra da semana anterior tambem e aceita (graca de virada).
+   Publicar a da semana no post fixado/Story/DM CARD-CARTA da rede. */
+const FOLLOWER_CODES={
+ instagram:['MARRIED','GOLDHEART','UID000','WEDDING','FOLLOWER','MULTIVERSE','JOLYNE','STANDPOWER'],
+ telegram:['YUJI','SUKUNA','DOMAIN','CURSED','TOKYO','SORCERER','BLACKFLASH','SHIBUYA'],
+ tiktok:['GOJO','LIMITLESS','INFINITY','SIXEYES','HOLLOW','PURPLE','STRONGEST','BLINDFOLD'],
+ x:['MEIMEI','CROWS','BIRDSTRIKE','AXE','CONTRACT','MONEY','GRADEONE','KYOTO'],
+ threads:['LISALISA','HAMON','RIPPLE','COACH','VENICE','SCARF','MASTER','AIRSUPPLENA'],
+ youtube:['UTAHIME','SONG','SHRINE','PRIESTESS','SOLO','AMPLIFY','MELODY','STAGE']};
+function isoWeekOf(ymd){const p=String(ymd).split('-').map(Number);
+ const d=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+ const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);
+ const firstThu=new Date(Date.UTC(d.getUTCFullYear(),0,4));
+ const fday=(firstThu.getUTCDay()+6)%7;firstThu.setUTCDate(firstThu.getUTCDate()-fday+3);
+ return{year:d.getUTCFullYear(),week:1+Math.round((d-firstThu)/(7*864e5))}}
+function followerCode(netId,weekOffset){const ni=FOLLOWER_NETWORKS.findIndex(n=>n.id===netId);
+ const list=FOLLOWER_CODES[netId];if(ni<0||!list)return'';
+ const iw=isoWeekOf(seasonDay());
+ const w=iw.week+(weekOffset||0);
+ return list[((w+ni*3)%list.length+list.length)%list.length]}
+const followerNorm=s=>String(s||'').toUpperCase().normalize('NFD')
+ .replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'');
+function followerState(){if(!P)return null;ensureEconomy();
+ if(!P.followerCards||typeof P.followerCards!=='object')
+  P.followerCards={claims:{},history:[],bannerDay:'',title:false};
+ const st=P.followerCards;
+ if(!st.claims||typeof st.claims!=='object')st.claims={};
+ if(!Array.isArray(st.history))st.history=[];
+ return st}
+const followerClaimed=netId=>{const st=P&&P.followerCards;
+ return!!(st&&st.claims&&st.claims[netId]&&st.claims[netId].edition===FOLLOWER_EDITION)};
+const followerCount=()=>FOLLOWER_NETWORKS.filter(n=>followerClaimed(n.id)).length;
+const followerNetForCard=cardId=>FOLLOWER_NETWORKS.find(n=>n.card===cardId)||null;
+const followerSealForCard=cardId=>{const n=followerNetForCard(cardId);
+ return!!(n&&followerClaimed(n.id))};
+let followerOpen=false,followerBanner=false,followerReveal=null;
+function claimFollower(netId,codeInput){const st=followerState();
+ const net=FOLLOWER_NETWORKS.find(n=>n.id===netId);
+ if(!st||!net)return{ok:false,reason:'network'};
+ if(followerClaimed(netId))return{ok:false,reason:'duplicate',net};
+ const code=followerNorm(codeInput);
+ if(!code||(code!==followerCode(netId,0)&&code!==followerCode(netId,-1)))
+  return{ok:false,reason:'wrong',net};
+ const card=CATALOG.find(c=>c.id===net.card);
+ const hadBase=P.unlocked.includes(net.card);
+ if(!hadBase)P.unlocked.push(net.card);
+ if(!P.cardLevels[net.card])P.cardLevels[net.card]=1;
+ const iw=isoWeekOf(seasonDay());
+ const rec={card:net.card,edition:FOLLOWER_EDITION,
+  week:iw.year+'-W'+String(iw.week).padStart(2,'0'),at:Date.now(),hadBase};
+ st.claims[netId]=rec;st.history.push({net:netId,...rec});
+ const full=followerCount()>=6;
+ if(full)st.title='FIRST FOLLOWER';
+ markDirty();celebrate(W/2,H*.34);S.flash=.5;sfx('marry');
+ burst(W/2,H*.34,36,'petal','#ffd700');shockwave(W/2,H*.34,'#ffd700',260,6);
+ followerReveal={net:netId,card:net.card,full,hadBase};
+ S.lastAction='★ FOLLOWER: '+(card?card.name:net.card)+' — '+net.label;
+ return{ok:true,net,card,hadBase,full}}
+function followerSnapshot(){const st=followerState();if(!st)return null;
+ return{edition:FOLLOWER_EDITION,count:followerCount(),title:st.title||false,
+  claims:JSON.parse(JSON.stringify(st.claims)),
+  networks:FOLLOWER_NETWORKS.map(n=>({id:n.id,label:n.label,card:n.card,
+   claimed:followerClaimed(n.id)}))}}
+const FOLLOWER_I18N={
+ en:{btn:'FOLLOW',title:'FOLLOW TO UNLOCK',sub:'Exclusive cards for followers',see:'SEE MY CARDS',cards:'FOLLOWER CARDS',stamps:'Collect all 6 network stamps',yourSet:'YOUR SET',open:'OPEN',claim:'CLAIM',claimed:'CLAIMED ✓',claimTitle:'CLAIM YOUR CARD',step1:'Follow @copiemeuprompt on {net}',step2:"Find this week's code word",step3:'Type it here. One claim per player.',codePh:'CODE WORD',claimCard:'CLAIM CARD',cancel:'CANCEL',wrong:'Wrong code word — check the pinned post / DM and try again.',dup:'Already claimed — one per player on this network ✓',unlocked:'EXCLUSIVE UNLOCKED',thanks:'Thank you for following',same:'Same power. Exclusive seal.',add:'ADD TO ALBUM',close:'CLOSE ✕',full:'FULL SET = FIRST FOLLOWER TITLE',edition:'FOLLOWER EDITION',oneNet:'1 network = 1 exclusive card edition',trust:'We trust our followers. Charisma, no force.',stamp:'stamp'},
+ pt:{btn:'SEGUIR',title:'SIGA PARA DESBLOQUEAR',sub:'Cartas exclusivas para seguidores',see:'VER MINHAS CARTAS',cards:'CARTAS DE SEGUIDOR',stamps:'Colete os 6 carimbos das redes',yourSet:'SEU CONJUNTO',open:'ABRIR',claim:'RESGATAR',claimed:'RESGATADO ✓',claimTitle:'RESGATE SUA CARTA',step1:'Siga @copiemeuprompt no {net}',step2:'Ache a palavra-código da semana',step3:'Digite aqui. Um resgate por jogador.',codePh:'PALAVRA-CÓDIGO',claimCard:'RESGATAR CARTA',cancel:'CANCELAR',wrong:'Palavra-código errada — confira o post fixado / DM e tente de novo.',dup:'Já resgatado — um por jogador nesta rede ✓',unlocked:'EXCLUSIVA DESBLOQUEADA',thanks:'Obrigado por seguir',same:'Mesmo poder. Selo exclusivo.',add:'ADICIONAR AO ÁLBUM',close:'FECHAR ✕',full:'CONJUNTO COMPLETO = TÍTULO PRIMEIRO SEGUIDOR',edition:'EDIÇÃO SEGUIDOR',oneNet:'1 rede = 1 edição exclusiva',trust:'Confiamos nos seguidores. Carisma, sem forçar.',stamp:'carimbo'},
+ es:{btn:'SEGUIR',title:'SIGUE PARA DESBLOQUEAR',sub:'Cartas exclusivas para seguidores',see:'VER MIS CARTAS',cards:'CARTAS DE SEGUIDOR',stamps:'Colecciona los 6 sellos de redes',yourSet:'TU SET',open:'ABRIR',claim:'RECLAMAR',claimed:'RECLAMADO ✓',claimTitle:'RECLAMA TU CARTA',step1:'Sigue @copiemeuprompt en {net}',step2:'Encuentra la palabra clave de la semana',step3:'Escríbela aquí. Una por jugador.',codePh:'PALABRA CLAVE',claimCard:'RECLAMAR CARTA',cancel:'CANCELAR',wrong:'Palabra clave incorrecta — revisa el post fijado / DM.',dup:'Ya reclamado — una por jugador en esta red ✓',unlocked:'EXCLUSIVA DESBLOQUEADA',thanks:'Gracias por seguirnos',same:'Mismo poder. Sello exclusivo.',add:'AÑADIR AL ÁLBUM',close:'CERRAR ✕',full:'SET COMPLETO = TÍTULO PRIMER SEGUIDOR',edition:'EDICIÓN SEGUIDOR',oneNet:'1 red = 1 edición exclusiva',trust:'Confiamos en nuestros seguidores. Carisma, sin forzar.',stamp:'sello'},
+ ru:{btn:'ПОДПИСКА',title:'ПОДПИШИСЬ И ОТКРОЙ',sub:'Эксклюзивные карты для подписчиков',see:'МОИ КАРТЫ',cards:'КАРТЫ ПОДПИСЧИКА',stamps:'Собери все 6 печатей сетей',yourSet:'ТВОЙ НАБОР',open:'ОТКРЫТЬ',claim:'ЗАБРАТЬ',claimed:'ПОЛУЧЕНО ✓',claimTitle:'ЗАБЕРИ СВОЮ КАРТУ',step1:'Подпишись на @copiemeuprompt в {net}',step2:'Найди кодовое слово недели',step3:'Введи его здесь. Одна карта на игрока.',codePh:'КОДОВОЕ СЛОВО',claimCard:'ЗАБРАТЬ КАРТУ',cancel:'ОТМЕНА',wrong:'Неверное кодовое слово — проверь закреплённый пост / DM.',dup:'Уже получено — одна на игрока в этой сети ✓',unlocked:'ЭКСКЛЮЗИВ ОТКРЫТ',thanks:'Спасибо за подписку',same:'Та же сила. Эксклюзивная печать.',add:'В АЛЬБОМ',close:'ЗАКРЫТЬ ✕',full:'ПОЛНЫЙ НАБОР = ТИТУЛ ПЕРВЫЙ ПОДПИСЧИК',edition:'ИЗДАНИЕ ПОДПИСЧИКА',oneNet:'1 сеть = 1 эксклюзивное издание',trust:'Мы доверяем подписчикам. Харизма, без давления.',stamp:'печать'},
+ fr:{btn:'SUIVRE',title:'SUIS POUR DÉBLOQUER',sub:'Cartes exclusives pour les abonnés',see:'VOIR MES CARTES',cards:"CARTES D'ABONNÉ",stamps:'Collectionne les 6 tampons des réseaux',yourSet:'TON SET',open:'OUVRIR',claim:'RÉCUPÉRER',claimed:'RÉCUPÉRÉ ✓',claimTitle:'RÉCUPÈRE TA CARTE',step1:'Suis @copiemeuprompt sur {net}',step2:'Trouve le mot-code de la semaine',step3:'Tape-le ici. Une par joueur.',codePh:'MOT-CODE',claimCard:'RÉCUPÉRER LA CARTE',cancel:'ANNULER',wrong:'Mot-code incorrect — vérifie le post épinglé / DM.',dup:'Déjà récupéré — une par joueur sur ce réseau ✓',unlocked:'EXCLUSIVE DÉBLOQUÉE',thanks:'Merci de nous suivre',same:'Même puissance. Sceau exclusif.',add:"AJOUTER À L'ALBUM",close:'FERMER ✕',full:'SET COMPLET = TITRE PREMIER ABONNÉ',edition:'ÉDITION ABONNÉ',oneNet:'1 réseau = 1 édition exclusive',trust:'On fait confiance aux abonnés. Charisme, sans forcer.',stamp:'tampon'},
+ de:{btn:'FOLGEN',title:'FOLGE & SCHALTE FREI',sub:'Exklusive Karten für Follower',see:'MEINE KARTEN',cards:'FOLLOWER-KARTEN',stamps:'Sammle alle 6 Netzwerk-Stempel',yourSet:'DEIN SET',open:'ÖFFNEN',claim:'ABHOLEN',claimed:'ABGEHOLT ✓',claimTitle:'HOL DEINE KARTE',step1:'Folge @copiemeuprompt auf {net}',step2:'Finde das Codewort der Woche',step3:'Tippe es hier. Eine pro Spieler.',codePh:'CODEWORT',claimCard:'KARTE ABHOLEN',cancel:'ABBRECHEN',wrong:'Falsches Codewort — prüfe den angepinnten Post / DM.',dup:'Schon abgeholt — eine pro Spieler in diesem Netzwerk ✓',unlocked:'EXKLUSIV FREIGESCHALTET',thanks:'Danke fürs Folgen',same:'Gleiche Power. Exklusives Siegel.',add:'INS ALBUM',close:'SCHLIESSEN ✕',full:'KOMPLETTES SET = TITEL ERSTER FOLLOWER',edition:'FOLLOWER-EDITION',oneNet:'1 Netzwerk = 1 exklusive Edition',trust:'Wir vertrauen unseren Followern. Charisma, kein Zwang.',stamp:'Stempel'},
+ it:{btn:'SEGUI',title:'SEGUI PER SBLOCCARE',sub:'Carte esclusive per i follower',see:'LE MIE CARTE',cards:'CARTE FOLLOWER',stamps:'Colleziona i 6 timbri dei social',yourSet:'IL TUO SET',open:'APRI',claim:'RISCUOTI',claimed:'RISCOSSO ✓',claimTitle:'RISCUOTI LA TUA CARTA',step1:'Segui @copiemeuprompt su {net}',step2:'Trova la parola-codice della settimana',step3:'Scrivila qui. Una per giocatore.',codePh:'PAROLA-CODICE',claimCard:'RISCUOTI CARTA',cancel:'ANNULLA',wrong:'Parola-codice errata — controlla il post fissato / DM.',dup:'Già riscosso — una per giocatore su questo social ✓',unlocked:'ESCLUSIVA SBLOCCATA',thanks:'Grazie per seguirci',same:'Stesso potere. Sigillo esclusivo.',add:"AGGIUNGI ALL'ALBUM",close:'CHIUDI ✕',full:'SET COMPLETO = TITOLO PRIMO FOLLOWER',edition:'EDIZIONE FOLLOWER',oneNet:'1 social = 1 edizione esclusiva',trust:'Ci fidiamo dei follower. Carisma, senza forzare.',stamp:'timbro'},
+ ja:{btn:'フォロー',title:'フォローで解放',sub:'フォロワー限定カード',see:'マイカードを見る',cards:'フォロワーカード',stamps:'6つのSNSスタンプを集めよう',yourSet:'あなたのセット',open:'開く',claim:'受け取る',claimed:'受取済み ✓',claimTitle:'カードを受け取る',step1:'{net}で @copiemeuprompt をフォロー',step2:'今週のコードワードを探そう',step3:'ここに入力。1人1枚まで。',codePh:'コードワード',claimCard:'カードを受け取る',cancel:'キャンセル',wrong:'コードワードが違います — 固定投稿/DMを確認してね。',dup:'受取済み — このSNSでは1人1枚 ✓',unlocked:'限定カード解放！',thanks:'フォローありがとう',same:'同じパワー。限定シール。',add:'アルバムに追加',close:'閉じる ✕',full:'コンプリート = ファーストフォロワーの称号',edition:'フォロワー版',oneNet:'1 SNS = 限定版1枚',trust:'フォロワーを信じています。カリスマ、無理強いなし。',stamp:'スタンプ'},
+ ko:{btn:'팔로우',title:'팔로우하고 해제',sub:'팔로워 전용 카드',see:'내 카드 보기',cards:'팔로워 카드',stamps:'6개 네트워크 스탬프를 모아라',yourSet:'내 세트',open:'열기',claim:'받기',claimed:'받음 ✓',claimTitle:'카드 받기',step1:'{net}에서 @copiemeuprompt 팔로우',step2:'이번 주 코드 단어를 찾아라',step3:'여기에 입력. 플레이어당 1장.',codePh:'코드 단어',claimCard:'카드 받기',cancel:'취소',wrong:'코드 단어가 틀렸어요 — 고정 게시물/DM을 확인하세요.',dup:'이미 받았어요 — 이 네트워크에서 1인 1장 ✓',unlocked:'전용 카드 해제!',thanks:'팔로우 감사합니다',same:'같은 파워. 전용 씰.',add:'앨범에 추가',close:'닫기 ✕',full:'풀 세트 = 퍼스트 팔로워 칭호',edition:'팔로워 에디션',oneNet:'네트워크 1개 = 전용 에디션 1장',trust:'팔로워를 믿습니다. 카리스마, 강요 없음.',stamp:'스탬프'},
+ zh:{btn:'关注',title:'关注解锁',sub:'粉丝专属卡牌',see:'查看我的卡',cards:'粉丝卡牌',stamps:'集齐6个平台印章',yourSet:'你的套装',open:'打开',claim:'领取',claimed:'已领取 ✓',claimTitle:'领取你的卡',step1:'在{net}关注 @copiemeuprompt',step2:'找到本周的暗号词',step3:'在这里输入。每位玩家一张。',codePh:'暗号词',claimCard:'领取卡牌',cancel:'取消',wrong:'暗号词不对 — 查看置顶帖/私信再试。',dup:'已领取 — 该平台每位玩家一张 ✓',unlocked:'专属卡解锁！',thanks:'感谢关注',same:'相同战力。专属印章。',add:'加入相册',close:'关闭 ✕',full:'集齐全套 = 首位粉丝称号',edition:'粉丝版',oneNet:'1个平台 = 1张专属版',trust:'我们信任粉丝。魅力，不强迫。',stamp:'印章'},
+ ar:{btn:'تابع',title:'تابع لتفتح',sub:'بطاقات حصرية للمتابعين',see:'بطاقاتي',cards:'بطاقات المتابع',stamps:'اجمع أختام الشبكات الست',yourSet:'مجموعتك',open:'افتح',claim:'استلم',claimed:'تم الاستلام ✓',claimTitle:'استلم بطاقتك',step1:'تابع @copiemeuprompt على {net}',step2:'ابحث عن كلمة سر الأسبوع',step3:'اكتبها هنا. واحدة لكل لاعب.',codePh:'كلمة السر',claimCard:'استلم البطاقة',cancel:'إلغاء',wrong:'كلمة سر خاطئة — تحقق من المنشور المثبت / الرسائل.',dup:'تم الاستلام — واحدة لكل لاعب في هذه الشبكة ✓',unlocked:'تم فتح الحصرية!',thanks:'شكرًا لمتابعتك',same:'نفس القوة. ختم حصري.',add:'أضف إلى الألبوم',close:'إغلاق ✕',full:'المجموعة الكاملة = لقب أول متابع',edition:'إصدار المتابع',oneNet:'شبكة واحدة = إصدار حصري واحد',trust:'نثق بمتابعينا. كاريزما، بلا إجبار.',stamp:'ختم'},
+ hi:{btn:'फ़ॉलो',title:'फ़ॉलो करके अनलॉक करो',sub:'फ़ॉलोअर्स के लिए एक्सक्लूसिव कार्ड',see:'मेरे कार्ड देखो',cards:'फ़ॉलोअर कार्ड',stamps:'6 नेटवर्क स्टैम्प इकट्ठा करो',yourSet:'तुम्हारा सेट',open:'खोलो',claim:'ले लो',claimed:'मिल गया ✓',claimTitle:'अपना कार्ड ले लो',step1:'{net} पर @copiemeuprompt को फ़ॉलो करो',step2:'इस हफ़्ते का कोड शब्द ढूँढो',step3:'यहाँ लिखो। एक खिलाड़ी, एक कार्ड।',codePh:'कोड शब्द',claimCard:'कार्ड ले लो',cancel:'रद्द करो',wrong:'गलत कोड शब्द — पिन पोस्ट / DM देखकर फिर कोशिश करो।',dup:'पहले ही मिल गया — इस नेटवर्क पर एक खिलाड़ी एक ✓',unlocked:'एक्सक्लूसिव अनलॉक!',thanks:'फ़ॉलो करने के लिए धन्यवाद',same:'वही पावर। एक्सक्लूसिव सील।',add:'एल्बम में जोड़ो',close:'बंद करो ✕',full:'पूरा सेट = पहला फ़ॉलोअर ख़िताब',edition:'फ़ॉलोअर एडिशन',oneNet:'1 नेटवर्क = 1 एक्सक्लूसिव एडिशन',trust:'हमें फ़ॉलोअर्स पर भरोसा है। करिश्मा, ज़बरदस्ती नहीं।',stamp:'स्टैम्प'},
+ tr:{btn:'TAKİP',title:'TAKİP ET, AÇ',sub:'Takipçilere özel kartlar',see:'KARTLARIM',cards:'TAKİPÇİ KARTLARI',stamps:'6 ağ damgasını topla',yourSet:'SETİN',open:'AÇ',claim:'AL',claimed:'ALINDI ✓',claimTitle:'KARTINI AL',step1:'{net} üzerinde @copiemeuprompt takip et',step2:'Haftanın kod kelimesini bul',step3:'Buraya yaz. Oyuncu başına bir.',codePh:'KOD KELİME',claimCard:'KARTI AL',cancel:'İPTAL',wrong:'Yanlış kod kelime — sabit gönderi / DM kontrol et.',dup:'Zaten alındı — bu ağda oyuncu başına bir ✓',unlocked:'ÖZEL KART AÇILDI!',thanks:'Takip için teşekkürler',same:'Aynı güç. Özel mühür.',add:'ALBÜME EKLE',close:'KAPAT ✕',full:'TAM SET = İLK TAKİPÇİ ÜNVANI',edition:'TAKİPÇİ EDİSYONU',oneNet:'1 ağ = 1 özel edisyon',trust:'Takipçilerimize güveniyoruz. Karizma, zorlama yok.',stamp:'damga'},
+ pl:{btn:'OBSERWUJ',title:'OBSERWUJ I ODBLOKUJ',sub:'Ekskluzywne karty dla obserwujących',see:'MOJE KARTY',cards:'KARTY OBSERWUJĄCEGO',stamps:'Zbierz 6 pieczątek sieci',yourSet:'TWÓJ ZESTAW',open:'OTWÓRZ',claim:'ODBIERZ',claimed:'ODEBRANO ✓',claimTitle:'ODBIERZ SWOJĄ KARTĘ',step1:'Obserwuj @copiemeuprompt na {net}',step2:'Znajdź słowo-kod tygodnia',step3:'Wpisz je tutaj. Jedna na gracza.',codePh:'SŁOWO-KOD',claimCard:'ODBIERZ KARTĘ',cancel:'ANULUJ',wrong:'Złe słowo-kod — sprawdź przypięty post / DM.',dup:'Już odebrano — jedna na gracza w tej sieci ✓',unlocked:'EKSKLUZYWNA ODBLOKOWANA!',thanks:'Dziękujemy za obserwowanie',same:'Ta sama moc. Ekskluzywna pieczęć.',add:'DODAJ DO ALBUMU',close:'ZAMKNIJ ✕',full:'PEŁNY ZESTAW = TYTUŁ PIERWSZY OBSERWUJĄCY',edition:'EDYCJA OBSERWUJĄCEGO',oneNet:'1 sieć = 1 ekskluzywna edycja',trust:'Ufamy obserwującym. Charyzma, bez przymusu.',stamp:'pieczątka'},
+ nl:{btn:'VOLG',title:'VOLG OM TE ONTGRENDELEN',sub:'Exclusieve kaarten voor volgers',see:'MIJN KAARTEN',cards:'VOLGERSKAARTEN',stamps:'Verzamel alle 6 netwerkstempels',yourSet:'JOUW SET',open:'OPEN',claim:'CLAIM',claimed:'GECLAIMD ✓',claimTitle:'CLAIM JE KAART',step1:'Volg @copiemeuprompt op {net}',step2:'Vind het codewoord van deze week',step3:'Typ het hier. Eén per speler.',codePh:'CODEWOORD',claimCard:'CLAIM KAART',cancel:'ANNULEER',wrong:'Verkeerd codewoord — check de vastgezette post / DM.',dup:'Al geclaimd — één per speler op dit netwerk ✓',unlocked:'EXCLUSIEF ONTGRENDELD!',thanks:'Bedankt voor het volgen',same:'Zelfde kracht. Exclusief zegel.',add:'NAAR ALBUM',close:'SLUITEN ✕',full:'VOLLEDIGE SET = TITEL EERSTE VOLGER',edition:'VOLGERSEDITIE',oneNet:'1 netwerk = 1 exclusieve editie',trust:'Wij vertrouwen onze volgers. Charisma, geen dwang.',stamp:'stempel'},
+ sv:{btn:'FÖLJ',title:'FÖLJ FÖR ATT LÅSA UPP',sub:'Exklusiva kort för följare',see:'MINA KORT',cards:'FÖLJARKORT',stamps:'Samla alla 6 nätverksstämplar',yourSet:'DITT SET',open:'ÖPPNA',claim:'HÄMTA',claimed:'HÄMTAD ✓',claimTitle:'HÄMTA DITT KORT',step1:'Följ @copiemeuprompt på {net}',step2:'Hitta veckans kodord',step3:'Skriv det här. Ett per spelare.',codePh:'KODORD',claimCard:'HÄMTA KORT',cancel:'AVBRYT',wrong:'Fel kodord — kolla det fästa inlägget / DM.',dup:'Redan hämtad — ett per spelare i detta nätverk ✓',unlocked:'EXKLUSIV UPPLÅST!',thanks:'Tack för att du följer',same:'Samma kraft. Exklusivt sigill.',add:'LÄGG I ALBUM',close:'STÄNG ✕',full:'FULLT SET = TITELN FÖRSTA FÖLJARE',edition:'FÖLJARUTGÅVA',oneNet:'1 nätverk = 1 exklusiv utgåva',trust:'Vi litar på våra följare. Karisma, inget tvång.',stamp:'stämpel'}};
+const followerTxt=()=>FOLLOWER_I18N[lang]||FOLLOWER_I18N.en;
+function drawFollowerSeal(cx,cy,r){ctx.save();
+ ctx.beginPath();ctx.arc(cx,cy,r,0,6.29);
+ ctx.fillStyle='rgba(10,6,2,.92)';ctx.fill();
+ ctx.strokeStyle='#ffd700';ctx.lineWidth=Math.max(1.6,r*.09);ctx.stroke();
+ ctx.restore();stxt('♥',cx,cy-r*.22,r*.78,'#ff5f8f');
+ stxt('FOLLOWER',cx,cy+r*.48,Math.max(5.5,r*.34),'#ffd700','center',900,r*1.8)}
+function drawFollowerButton(now){const n=followerCount(),L=followerTxt();
+ const pulse=n<6&&!reduced?1+Math.sin(now/340)*.05:1;
+ rr(8,324,50,54,14,'rgba(5,5,12,.92)',n>=6?'#7dffb0':'#ffd700',2.2);
+ stxt('♥',33,343,19*pulse,'#ff5f8f');
+ stxt(L.btn,33,359,8,'#ffe98a','center',900,46);
+ stxt(n+' / 6',33,371,8.5,n>=6?'#7dffb0':'#9be7ff');
+ buttons.push({id:'goFollower',x:8,y:324,w:50,h:54})}
+function followerBannerCheck(){if(!P||scene!=='tap'||seasonOpen||followerOpen||followerReveal)return false;
+ const st=followerState();if(!st)return false;
+ if(!followerBanner&&st.bannerDay!==seasonDay()&&followerCount()<6){
+  st.bannerDay=seasonDay();followerBanner=true;markDirty()}
+ return followerBanner}
+function drawFollowerBanner(now){if(!followerBannerCheck())return;
+ const L=followerTxt(),n=followerCount();
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.78)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const cw=Math.min(W-56,384),cx=(W-cw)/2,pcx=W/2;
+ const ch=Math.min(H-170,560),cy=Math.max(84,(H-ch)/2-24),k=clamp(ch/560,.72,1);
+ rr(cx,cy,cw,ch,22,'rgba(10,7,3,.97)','#d4af37',2.4);glowBorder(now,cx,cy,cw,ch,22);
+ let y=cy+34*k;
+ stxt(L.title,pcx,y,25*k,'#ffd700','center',900,cw-96);y+=26*k;
+ stxt(L.sub,pcx,y,13*k,'#fff','center',800,cw-40);y+=16*k;
+ const card=CATALOG.find(c=>c.id==='jolyne');
+ const cardH=250*k,cardW=cardH*.5625;
+ if(card)drawCardFront({id:card.id,name:card.name,img:catImg(card),
+  sub:card.world+' • '+card.cat,lv:Math.max(1,Math.floor(Number(P.cardLevels[card.id])||0)),
+  owned:catalogOwned(card),locked:false},pcx,y+cardH/2,cardW,cardH,now,1);
+ drawFollowerSeal(pcx+cardW/2-6,y+22*k,24*k);
+ y+=cardH+20*k;
+ stxt(L.edition+' • '+n+' / 6',pcx,y,13*k,'#ffe98a','center',900,cw-40);y+=20*k;
+ stxt(L.same,pcx,y,12*k,'#9be7ff','center',800,cw-40);y+=18*k;
+ stxt(L.oneNet,pcx,y,12*k,'#fff','center',800,cw-40);
+ button('goFollower',L.see,pcx-110,cy+ch-58*k,220,42*k,14,20);
+ button('followerBannerClose','✕',cx+cw-52,cy+10,42,42,16,10)}
+function drawFollowerPanel(now){if(!followerOpen||!P)return;
+ const L=followerTxt(),n=followerCount();
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.82)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const cw=Math.min(W-72,420),cx=Math.max(8,Math.min((W-cw)/2,W-64-cw)),pcx=cx+cw/2;
+ const cy=84,ch=Math.min(H-168,664),k=clamp(ch/664,.74,1);
+ rr(cx,cy,cw,ch,22,'rgba(10,7,3,.97)','#d4af37',2.4);glowBorder(now,cx,cy,cw,ch,22);
+ let y=cy+30*k;
+ stxt(L.cards,pcx,y,23*k,'#ffd700','center',900,cw-96);y+=25*k;
+ stxt(L.stamps,pcx,y,12.5*k,'#fff','center',800,cw-36);y+=22*k;
+ /* progresso: carimbos + n/6 (modelo 2) */
+ rr(cx+16,y-14*k,cw-32,34*k,14,'rgba(255,255,255,.05)','#8a6d1f',1.4);
+ FOLLOWER_NETWORKS.forEach((net,i)=>{const dx=cx+42+i*26*k;
+  ctx.save();ctx.beginPath();ctx.arc(dx,y+3*k,8*k,0,6.29);
+  if(followerClaimed(net.id)){ctx.fillStyle='#ffd700';ctx.fill()}
+  else{ctx.strokeStyle='#8a6d1f';ctx.lineWidth=1.6;ctx.stroke()}ctx.restore()});
+ stxt(L.yourSet+'  '+n+' / 6',cx+cw-24,y+3*k,14*k,'#ffe98a','right',900,cw-220);
+ y+=34*k;
+ FOLLOWER_NETWORKS.forEach(net=>{
+  const card=CATALOG.find(c=>c.id===net.card),claimed=followerClaimed(net.id);
+  const rh=64*k;
+  rr(cx+14,y,cw-28,rh,14,'rgba(255,255,255,.05)',claimed?'#3f7d55':'#8a6d1f',claimed?1.8:1.4);
+  ctx.save();ctx.beginPath();ctx.arc(cx+40,y+rh/2,19*k,0,6.29);
+  ctx.fillStyle=claimed?'rgba(255,215,0,.92)':'rgba(0,0,0,.72)';ctx.fill();
+  ctx.strokeStyle=net.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  stxt(claimed?'✓':net.short,cx+40,y+rh/2,claimed?17*k:12*k,claimed?'#2a1a00':net.color);
+  stxt(net.label,cx+68,y+20*k,14.5*k,'#fff','left',900,cw-250);
+  stxt((card?card.name:net.card)+' • '+L.edition,cx+68,y+40*k,10.5*k,'#ffe98a','left',800,cw-250);
+  const bw=62,bx=cx+cw-14-8-bw-(claimed?0:84),by=y+rh/2-15*k;
+  rr(bx,by,bw,30*k,12,'rgba(212,175,55,.95)','#ffd700',1.6);
+  stxt(L.open,bx+bw/2,by+15*k,11*k,'#2a1a00','center',900,bw-8);
+  buttons.push({id:'followerOpen-'+net.id,x:bx,y:by,w:bw,h:30*k});
+  if(!claimed){const cx2=cx+cw-14-8-76;
+   rr(cx2,by,76,30*k,12,'rgba(255,95,143,.92)','#ff9ec4',1.6);
+   stxt(L.claim,cx2+38,by+15*k,11*k,'#fff','center',900,68);
+   buttons.push({id:'followerClaim-'+net.id,x:cx2,y:by,w:76,h:30*k})}
+  else stxt(L.claimed,cx+cw-24,y+rh/2,10.5*k,'#7dffb0','right',900,110);
+  y+=rh+7*k});
+ stxt(L.full,pcx,y+8*k,12*k,n>=6?'#7dffb0':'#ffd700','center',900,cw-36);
+ stxt(L.same+' • '+L.trust,pcx,y+27*k,10.5*k,'#9be7ff','center',800,cw-36);
+ button('followerClose','✕',cx+10,cy+10,42,42,16,10);
+ button('followerClose',L.close,pcx-70,cy+ch-46*k,140,36*k,13,20)}
+function drawFollowerReveal(now){if(!followerReveal||!P)return;
+ const L=followerTxt(),net=FOLLOWER_NETWORKS.find(n=>n.id===followerReveal.net);
+ const card=CATALOG.find(c=>c.id===followerReveal.card);if(!net||!card)return;
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.88)';ctx.fillRect(0,0,W,H);ctx.restore();
+ drawRays(W/2,H*.42,Math.max(W,H)*.6,now,.14,12);drawHalo(W/2,H*.42,150,now);
+ const pcx=W/2;let y=Math.max(104,H*.13);
+ stxt(L.unlocked,pcx,y,26,'#ffd700','center',900,W-40);y+=28;
+ stxt(L.thanks+' • '+net.label,pcx,y,13.5,'#fff','center',800,W-40);y+=18;
+ const cardH=Math.min(H*.46,400,Math.max(220,H-380)),cardW=cardH*.5625;
+ drawCardFront({id:card.id,name:card.name,img:catImg(card),
+  sub:card.world+' • '+L.edition,lv:Math.max(1,Math.floor(Number(P.cardLevels[card.id])||0)),
+  owned:true,locked:false},pcx,y+cardH/2,cardW,cardH,now,1);
+ drawFollowerSeal(pcx+cardW/2-4,y+26,30);
+ y+=cardH+24;
+ stxt(card.name+' — '+L.edition,pcx,y,16,'#ffe98a','center',900,W-40);y+=22;
+ stxt(L.same+' • '+followerCount()+' / 6',pcx,y,12.5,'#9be7ff','center',800,W-40);y+=20;
+ if(followerReveal.full)stxt('★ FIRST FOLLOWER ★',pcx,y,17,'#7dffb0','center',900,W-40);
+ button('followerAlbum',L.add,pcx-125,H-168,250,46,14,20);
+ button('followerRevealClose',L.close,pcx-90,H-114,180,40,13,20)}
+function openFollowerProfile(netId){const net=FOLLOWER_NETWORKS.find(n=>n.id===netId);
+ if(!net)return false;S.lastAction=net.label+': @copiemeuprompt';sfx('magic');
+ try{if(TG&&TG.openTelegramLink&&net.url.startsWith('https://t.me/'))TG.openTelegramLink(net.url);
+  else if(TG&&TG.openLink)TG.openLink(net.url);
+  else window.open(net.url,'_blank')}catch(e){location.href=net.url}
+ return true}
+function openFollowerClaim(netId){const net=FOLLOWER_NETWORKS.find(n=>n.id===netId);
+ if(!net||followerClaimed(netId))return false;
+ const L=followerTxt(),card=CATALOG.find(c=>c.id===net.card);
+ const old=document.getElementById('follower-code-overlay');if(old)old.remove();
+ const ov=document.createElement('div');ov.id='follower-code-overlay';
+ ov.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(2,1,8,.88);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;font-family:system-ui,sans-serif';
+ const box=document.createElement('div');
+ box.style.cssText='width:min(92vw,400px);background:#0d0903;border:2px solid #d4af37;border-radius:22px;padding:22px 20px;color:#fff;text-align:center;box-shadow:0 0 42px rgba(255,215,0,.35)';
+ const title=document.createElement('div');title.textContent=L.claimTitle;
+ title.style.cssText='font-size:23px;font-weight:900;color:#ffd700;letter-spacing:.5px';
+ const sub=document.createElement('div');
+ sub.textContent=net.label+' '+L.stamp+(card?' • '+card.name+' • '+L.edition:'');
+ sub.style.cssText='margin-top:6px;font-size:13px;color:#ffe98a;font-weight:700';
+ const steps=document.createElement('div');
+ steps.style.cssText='margin:16px 0 4px;text-align:left;font-size:14px;line-height:1.55;font-weight:700';
+ [L.step1.replace('{net}',net.label),L.step2,L.step3].forEach((s,i)=>{
+  const row=document.createElement('div');row.textContent=(i+1)+'  '+s;steps.appendChild(row)});
+ const input=document.createElement('input');
+ input.type='text';input.placeholder=L.codePh;input.autocomplete='off';
+ input.setAttribute('autocapitalize','characters');
+ input.style.cssText='width:100%;box-sizing:border-box;margin-top:14px;padding:14px;border-radius:14px;border:2px solid #d4af37;background:#05030a;color:#ffe98a;font-size:19px;font-weight:900;text-align:center;letter-spacing:2px;text-transform:uppercase;outline:none';
+ const err=document.createElement('div');
+ err.style.cssText='min-height:20px;margin-top:10px;font-size:13px;font-weight:800;color:#ff9ec4';
+ const claimBtn=document.createElement('button');claimBtn.textContent=L.claimCard;
+ claimBtn.style.cssText='width:100%;margin-top:6px;padding:15px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffe98a,#d4af37);color:#2a1a00;font-size:17px;font-weight:900;cursor:pointer';
+ const cancelBtn=document.createElement('button');cancelBtn.textContent=L.cancel;
+ cancelBtn.style.cssText='width:100%;margin-top:10px;padding:12px;border:1px solid #8a6d1f;border-radius:999px;background:transparent;color:#ffe98a;font-size:14px;font-weight:900;cursor:pointer';
+ const submit=()=>{const r=claimFollower(netId,input.value);
+  if(r.ok){ov.remove();followerOpen=false}
+  else{err.textContent=r.reason==='duplicate'?L.dup:L.wrong;
+   input.select();S.shake=Math.max(S.shake,.25)}};
+ claimBtn.onclick=submit;
+ cancelBtn.onclick=()=>{ov.remove();sfx('tap')};
+ input.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+ box.append(title,sub,steps,input,err,claimBtn,cancelBtn);
+ ov.appendChild(box);document.body.appendChild(ov);
+ setTimeout(()=>{try{input.focus()}catch(e){}},60);
+ return true}
+
 function drawTap(now){drawBackdrop();buttons.length=0;goal();
  xfit('ui-heart-gold-tap-plaque',W/2,H*.36,300,300,.32,0,true);
  xfit('heart',W-34,104,42,42,.9,Math.sin(now/500)*.1,true);
@@ -1469,7 +1722,7 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
   txt('🎬',33,224,20,'#ffd700','center',900);
   txt('AD +1',33,243,9,'#ffe98a','center',900);
   txt('BOOST',33,254,8,'#ffe98a','center',900);
-  buttons.push({id:'rewardAdBoost',x:8,y:204,w:50,h:54});drawSeasonButton(now)}
+  buttons.push({id:'rewardAdBoost',x:8,y:204,w:50,h:54});drawSeasonButton(now);drawFollowerButton(now)}
  const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.13:0;
  S.heartKick=Math.max(0,S.heartKick-2.7*DT);
  const beat=reduced?0:Math.pow(Math.max(0,Math.sin(now/310)),3)*.045
@@ -2639,9 +2892,10 @@ function drawInventory(now){if(!invOpen)return;
  txtFit(`Cards owned ${owned}/${CATALOG.length} • 🔓 locked ${lockedN} • fused ${(P.fusedCards||[]).length}`,cxP,y+42,11,pw-24,'#ffe98a');
  txtFit(`💎 gems bag ${gemBag} + in cards ${gemSock} • runes ${P.runes} • ✉ envelopes ${P.envelopes} • ❤ Heart Boost ×${S.boost}`,cxP,y+58,10.5,pw-24,'#9be7ff');
  txtFit(`Eligible: ✨ enchant ${enchElig} • 💎 slots ${gemElig} • ❤ Boost ${boostElig}`,cxP,y+74,10.5,pw-24,'#c792ff');
- const cats=['ALL','WEDDINGS','SERIES','MOVIES','MARVEL','STREET','GAMES','JOJO','JUJUTSU','MAX'];
+ const cats=['ALL','WEDDINGS','SERIES','MOVIES','MARVEL','STREET','GAMES','JOJO','JUJUTSU','MAX','FOLLOWER'];
  const catMatch=c=>catSel==='ALL'?true:catSel==='MARVEL'?(c.world||'').includes('Marvel')
-  :catSel==='STREET'?(c.world||'').includes('Street Fighter'):c.cat===catSel;
+  :catSel==='STREET'?(c.world||'').includes('Street Fighter')
+  :catSel==='FOLLOWER'?!!followerNetForCard(c.id):c.cat===catSel;
  cats.forEach((c,i)=>{const cw=(pw-24)/5,bx=x+12+(i%5)*cw,by=y+84+Math.floor(i/5)*36;
   const label=c==='STREET'?'STREET FIGHTER':c;
   if(catSel===c)rr(bx+1,by,cw-2,32,10,'rgba(212,175,55,.5)','#ffd700');
@@ -2653,10 +2907,10 @@ function drawInventory(now){if(!invOpen)return;
  /* Rodape reservado: 3 linhas de texto + botoes PAGE/CLOSE, sem sobrepor.
     Altura da carta encolhe o necessario para caber acima do rodape. */
  const btnY=y+ph-54;
- const ch=Math.max(60,Math.min(212,Math.floor((btnY-46-(y+160)-8)/2)));
+ const ch=Math.max(60,Math.min(212,Math.floor((btnY-46-(y+196)-8)/2)));
  list.slice(catPage*per,catPage*per+per).forEach((c,i)=>{
   const col=i%2,row=Math.floor(i/2),cw=(pw-36)/2;
-  const cx=x+14+cw/2+col*(cw+8),cy=y+160+ch/2+row*(ch+8);
+  const cx=x+14+cw/2+col*(cw+8),cy=y+196+ch/2+row*(ch+8);
   const isOwned=P.unlocked.includes(c.id)||(c.cat==='MAX'&&P.unlocked.includes(c.id.replace('-max','')));
   const lv=Math.floor(Number(P.cardLevels[c.id]||P.cardLevels[c.id.replace('-max','')])||0);
   const cardW=ch*.5625;
@@ -2669,6 +2923,11 @@ function drawInventory(now){if(!invOpen)return;
    const pw2=Math.min(cardW*.92,86);
    rr(cx-pw2/2,cy-ch/2+3,pw2,17,8,'rgba(3,2,10,.88)','#ffd700',1.5);
    txtFit('💳 '+price,cx,cy-ch/2+11.5,9,pw2-8,'#ffe98a','center',900,6)}
+  if(catSel==='FOLLOWER'){const fnet=followerNetForCard(c.id),fcl=fnet&&followerClaimed(fnet.id);
+   if(fcl)drawFollowerSeal(cx+cardW/2-4,cy-ch/2+18,17);
+   const fpw=Math.min(cardW*.96,104);
+   rr(cx-fpw/2,cy+ch/2-20,fpw,17,8,'rgba(3,2,10,.9)',fcl?'#7dffb0':'#ffd700',1.5);
+   txtFit((fnet?fnet.label:'')+(fcl?' ✓ FOLLOWER':' • FOLLOW'),cx,cy+ch/2-11.5,8.5,fpw-8,fcl?'#7dffb0':'#ffe98a','center',900,6)}
   buttons.push({id:'catCard-'+c.id,x:cx-cw/2,y:cy-ch/2,w:cw,h:ch})});
  /* 3 linhas do rodape ancoradas acima dos botoes: nada atras de PAGE/CLOSE */
  const gy=btnY-38;
@@ -2713,6 +2972,7 @@ function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=D
  ({tap:drawTap,marry:drawMarry,album:drawAlbum,duel:drawDuel,pairs:drawPairs,battle:drawBattle,forge:drawForge,more:drawMore}[scene]||drawTap)(now);
  drawHelpButton(now);drawHelp();drawInventory(now);drawZoom(now);
  drawEnvelopeOverlay(now);drawMpQueue(now);drawRewardToast();drawSeasonPanel(now);
+ drawFollowerBanner(now);drawFollowerPanel(now);drawFollowerReveal(now);
  drawParticles();drawBoostOverlay(now);hud();
  ctx.restore();
  if(S.flash>0){ctx.save();ctx.globalCompositeOperation='screen';
@@ -2749,6 +3009,13 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='goSeason'){seasonOpen=true;sfx('magic')}
  else if(id==='seasonClose'){seasonOpen=false;sfx('tap')}
  else if(id.startsWith('seasonClaim-'))claimSeason(id.slice(12));
+ else if(id==='goFollower'){followerBanner=false;followerOpen=true;sfx('magic')}
+ else if(id==='followerClose'){followerOpen=false;sfx('tap')}
+ else if(id==='followerBannerClose'){followerBanner=false;sfx('tap')}
+ else if(id.startsWith('followerOpen-'))openFollowerProfile(id.slice(13));
+ else if(id.startsWith('followerClaim-'))openFollowerClaim(id.slice(14));
+ else if(id==='followerRevealClose'){followerReveal=null;sfx('tap')}
+ else if(id==='followerAlbum'){followerReveal=null;followerOpen=false;invOpen=true;catSel='FOLLOWER';catPage=0;catDetail=null;sfx('magic')}
  else if(id==='rewardAdBoost')watchRewardAd('boost');
  else if(id==='rewardAdEnvelope')watchRewardAd('envelope');else if(id==='rewardAdBoostShop')watchRewardAd('boost');else if(id==='rewardAdGem')watchRewardAd('gem');else if(id==='rewardAdSummon')watchRewardAd('summon');
  else if(id.startsWith('buy'))buyStars(+id.slice(3));
@@ -2800,7 +3067,7 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
   if(c){const bi=BRIDES.findIndex(b=>b.id===c.id);
    zoomChain={key:c.id,n:1,until:performance.now()+3000}; /* clique 1 = ampliado */
    S.flip=0;S.flipTarget=0;S.flipT=1;
-   const zlist=CATALOG.filter(z=>catSel==='ALL'?true:catSel==='MARVEL'?(z.world||'').includes('Marvel'):catSel==='STREET'?(z.world||'').includes('Street Fighter'):z.cat===catSel).map(z=>z.id);
+   const zlist=CATALOG.filter(z=>catSel==='ALL'?true:catSel==='MARVEL'?(z.world||'').includes('Marvel'):catSel==='STREET'?(z.world||'').includes('Street Fighter'):catSel==='FOLLOWER'?!!followerNetForCard(z.id):z.cat===catSel).map(z=>z.id);
    if(bi>=0){S.albumCard=bi;S.brideIdx=bi;zoom={type:'bride',idx:bi,full:false,list:zlist}}
    else zoom={type:'catalog',id:c.id,full:false,list:zlist};
    catDetail=seasonBrideLocked(c)?seasonBrideMsg(c)+' • visible in catalog':`${c.name} • ${c.world} • ${P.unlocked.includes(c.id)?'OWNED':'LOCKED — visible in catalog'}`}
@@ -2815,6 +3082,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
   if(b&&b.id==='openTelegram'){location.href=TELEGRAM_URL;return}
   if(b&&b.id==='retryBoot'){gate='loading';bootPlayer()}return}
  if(seasonOpen){const b=[...buttons].reverse().find(b=>b.id.startsWith('season')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b)handleButton(b.id);else seasonOpen=false;return}
+ if(followerOpen||followerReveal||followerBanner){const b=[...buttons].reverse().find(b=>(b.id==='goFollower'||b.id.startsWith('follower'))&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b)handleButton(b.id);else if(followerBanner&&!followerOpen&&!followerReveal)followerBanner=false;return}
  {const lb=[...buttons].reverse().find(b=>(b.id==='langFan'||b.id.startsWith('lang-'))&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);  if(lb){handleButton(lb.id);return}}
  if(scene!=='tap'&&!zoom&&!invOpen&&!helpOpen&&x>=miniTapBox.x&&x<=miniTapBox.x+miniTapBox.w&&y>=miniTapBox.y&&y<=miniTapBox.y+miniTapBox.h){tapHeart(x,y);return}
  if(helpOpen){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
@@ -2832,7 +3100,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
  if(y>H-64){const ns=tabs[Math.min(tabs.length-1,Math.floor(x/(W/tabs.length)))][0];
   if(ns!==scene){scene=ns;S.sceneAnim=reduced?1:0;sfx('tap')}
   if(scene==='album'&&S.flipTarget)S.logoPresent=0;return}
- if(scene==='tap'&&x<62&&y>=84&&y<=318){const lb=[...buttons].reverse().find(b=>b.x<62&&(b.id==='useBoost'||b.id==='goEnvelopes'||b.id==='rewardAdBoost'||b.id==='goSeason')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+ if(scene==='tap'&&x<62&&y>=84&&y<=378){const lb=[...buttons].reverse().find(b=>b.x<62&&(b.id==='useBoost'||b.id==='goEnvelopes'||b.id==='rewardAdBoost'||b.id==='goSeason'||b.id==='goFollower')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(lb){handleButton(lb.id);return}}
  if(scene==='tap'&&y>86&&y<H-392&&x>14&&x<W-14){tapHeart(x,y);return}
  const b=[...buttons].reverse().find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
@@ -2861,7 +3129,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,pairAttack,newPairDuel,taunt,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,watchRewardAd,adsConfig:()=>JSON.parse(JSON.stringify(ADS_CONFIG)),adConfigured,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,summonCard,summonPreview,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType,season:seasonSnapshot,seasonBrideLocked,catalogLogo,brideLockUntil:()=>BRIDE_LOCK_UNTIL,seasonOpen:()=>seasonOpen,openSeason:()=>{seasonOpen=true},closeSeason:()=>{seasonOpen=false},claimSeason,seasonCountdownAt};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,watchRewardAd,adsConfig:()=>JSON.parse(JSON.stringify(ADS_CONFIG)),adConfigured,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,summonCard,summonPreview,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType,season:seasonSnapshot,seasonBrideLocked,catalogLogo,brideLockUntil:()=>BRIDE_LOCK_UNTIL,seasonOpen:()=>seasonOpen,openSeason:()=>{seasonOpen=true},closeSeason:()=>{seasonOpen=false},claimSeason,seasonCountdownAt,follower:followerSnapshot,claimFollower,openFollower:()=>{followerOpen=true},closeFollower:()=>{followerOpen=false},followerOpen:()=>followerOpen,followerBanner:()=>followerBanner};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
