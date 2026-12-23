@@ -247,7 +247,7 @@ pl:[['credits','kredytów'],['CREDITS','KREDYTÓW'],['taps','dotknięć'],['UPGR
 nl:[['credits','credits'],['taps','tikken'],['UPGRADE','UPGRADE'],['COST','KOSTEN'],['Saved','Opgeslagen']],
 sv:[['credits','credits'],['taps','tryck'],['UPGRADE','UPPGRADERA'],['COST','KOSTNAD'],['Saved','Sparat']]};
 function tr(s){if(typeof s!=='string'||lang==='en')return s;
- if(LANG_CODES.map(c=>c.toUpperCase()).includes(s)||s==='>'||s==='UID-000')return s;
+ if(LANG_CODES.map(c=>c.toUpperCase()).includes(s)||s==='>'||s==='UID-000'||s==='Who is UID-000?')return s;
  const d=I18N[lang];if(d&&d[s])return d[s];
  let out=s;const ph=(I18N_PHRASES[lang]||[]).slice().sort((a,b)=>b[0].length-a[0].length);
  for(const [a,b] of ph)out=out.split(a).join(b);
@@ -636,7 +636,7 @@ function hud(){ /* TOPO FIXO: mesmo HUD em toda secao/tela, desenhado por ultimo
  fit('heart',40,36,44*(1+kick),44*(1-kick),1,0,true);
  if(miniOn)txt('TAP',40,63,10,'#ffd700','center',900);
  const uidCx=Math.min(W*.30,150); /* UID-000 da esquerda para o centro */
- txt('UID-000',uidCx,27,W<380?17:21,'#ffd700','center',900);
+ txt('Who is UID-000?',uidCx,27,W<380?11:13.5,'#ffd700','center',900);
  const saved=saveStatus||'Saved \u2713';
  txt(W<400?`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 \u2713`:`LV ${S.level} \u2022 BOOST ${S.boost} \u2022 ${saved}`,uidCx,52,9.5,'#fff','center',900);
  /* recursos nomeados: CREDITS compra cartas (sem icone de envelope);
