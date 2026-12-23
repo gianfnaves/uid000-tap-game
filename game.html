@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>UID-000 Tap to Married</title><link rel="icon" href="data:,">
 <style>html,body{margin:0;height:100%;background:#050505;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>
-<body><canvas id="game"></canvas><script src="https://telegram.org/js/telegram-web-app.js"></script><script>
+<body><canvas id="game"></canvas><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://sad.adsgram.ai/js/sad.min.js"></script><script>
 'use strict';
 /* UID-000 — animated canvas game (Game Dev interface, not a landing page).
    Correction pass 22/12: low-latency audio prewarmed on first touch, dt-based
@@ -24,7 +24,47 @@
 const cv=document.getElementById('game'),ctx=cv.getContext('2d',{alpha:false});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const API='https://gianfnaves-uid000-game-api.hf.space';
-const TELEGRAM_URL='https://t.me/copieimeupromptbot?startapp'; /* direct Mini App link (bot @copieimeupromptbot) */
+const TELEGRAM_URL='https://t.me/copieimeupromptbot?startapp';
+/* ADS RECOMPENSADO (Giancarlo 23/12): opcional, sem banner, sem Pay to Win.
+   Preencher IDs quando as contas aprovarem; vazio = botao honesto "em breve",
+   nunca anuncio fingido nem recompensa sem exibicao completa confirmada.
+   Telegram: AdsGram blockId (partner.adsgram.ai). Web: rede rewarded compativel.
+   APK: AdMob rewarded unit id (ponte nativa window.UID000NativeAds.showRewarded). */
+const ADS_CONFIG={enabled:false,telegram:{provider:'adsgram',blockId:''},
+ web:{provider:'',blockId:''},apk:{provider:'admob',rewardedUnitId:''},
+ rewardBoost:1,rewardEnvelope:1,dailyCap:5,cooldownSeconds:60};
+let adBusy=false,adController=null;
+function adPlatform(){if(window.UID000NativeAds&&window.UID000NativeAds.showRewarded)return'apk';
+ return (TG&&TG.initData)?'telegram':'web'}
+function adConfigured(){const c=ADS_CONFIG[adPlatform()];
+ return !!(ADS_CONFIG.enabled&&c&&(c.blockId||c.rewardedUnitId))}
+function adStateToday(){try{const k='uid000-ads-'+new Date().toISOString().slice(0,10);
+  return JSON.parse(localStorage.getItem(k)||'{"count":0,"last":0}')}catch(e){return{count:0,last:0}}}
+function adSaveToday(st){try{localStorage.setItem('uid000-ads-'+new Date().toISOString().slice(0,10),JSON.stringify(st))}catch(e){}}
+function adRewardLabel(kind){return kind==='envelope'?'+1 GOLD ENVELOPE':'+1 BOOST'}
+function watchRewardAd(kind){kind=kind==='envelope'?'envelope':'boost';
+ if(adBusy){S.lastAction='Reward ad already opening — wait';return false}
+ const st=adStateToday();
+ if(st.count>=ADS_CONFIG.dailyCap){S.lastAction='Daily reward-ad limit reached — free path stays open';sfx('tap');return false}
+ if(Date.now()-st.last<ADS_CONFIG.cooldownSeconds*1000){S.lastAction='Reward ad cooling down — try again soon';sfx('tap');return false}
+ if(!adConfigured()){S.lastAction='🎬 Reward ads coming soon — account approval pending. No ad shown, nothing charged.';
+  S.shopStatus=S.lastAction;floaters.push({x:W/2,y:H*.3,s:'🎬 COMING SOON',life:1.6,size:24,color:'#ffe98a'});sfx('tap');return false}
+ const grant=()=>{st.count++;st.last=Date.now();adSaveToday(st);
+  if(kind==='envelope'){ensureEconomy();P.envelopes+=ADS_CONFIG.rewardEnvelope}
+  else S.boost+=ADS_CONFIG.rewardBoost;
+  S.lastAction='🎬 Ad complete: '+adRewardLabel(kind)+' credited';S.shopStatus=S.lastAction;
+  celebrate(W/2,H*.34);markDirty();sfx('magic')};
+ const fail=()=>{S.lastAction='Reward ad unavailable right now — no reward, nothing charged';S.shopStatus=S.lastAction};
+ adBusy=true;S.lastAction='Opening reward ad…';
+ try{
+  if(adPlatform()==='apk'){Promise.resolve(window.UID000NativeAds.showRewarded(ADS_CONFIG.apk.rewardedUnitId))
+    .then(r=>{adBusy=false;(r&&(r.done||r.rewarded))?grant():fail()}).catch(()=>{adBusy=false;fail()})}
+  else if(adPlatform()==='telegram'&&window.Adsgram){
+   if(!adController)adController=window.Adsgram.init({blockId:ADS_CONFIG.telegram.blockId});
+   adController.show().then(r=>{adBusy=false;(r&&r.done)?grant():fail()}).catch(()=>{adBusy=false;fail()})}
+  else{adBusy=false;fail()}
+ }catch(e){adBusy=false;fail()}
+ return true} /* direct Mini App link (bot @copieimeupromptbot) */
 let miniTapBox={x:0,y:0,w:0,h:0};
 const TG=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 const SELFTEST=new URLSearchParams(location.search).has('selftest');
@@ -197,6 +237,11 @@ function setLang(l){if(!LANG_CODES.includes(l))return;lang=l;
 /* linhas: [EN,PT,ES,RU,FR,DE,IT,JA,KO,ZH,AR,HI,TR,PL,NL,SV] */
 const LANG_ORDER=['pt','es','ru','fr','de','it','ja','ko','zh','ar','hi','tr','pl','nl','sv'];
 const I18N_ROWS=[
+['🎬 WATCH AD — +1 GOLD ENVELOPE • COMING SOON','🎬 ASSISTIR ANÚNCIO — +1 ENVELOPE DOURADO • EM BREVE','🎬 VER ANUNCIO — +1 SOBRE DORADO • PRONTO','🎬 СМОТРЕТЬ РЕКЛАМУ — +1 ЗОЛОТОЙ КОНВЕРТ • СКОРО','🎬 VOIR LA PUB — +1 ENVELOPPE DORÉE • BIENTÔT','🎬 WERBUNG ANSEHEN — +1 GOLDUMSCHLAG • BALD','🎬 GUARDA PUBBLICITÀ — +1 BUSTA DORATA • PRESTO','🎬 広告を見る — +1 金の封筒 • 近日公開','🎬 광고 보기 — +1 황금 봉투 • 곧 출시','🎬 看广告 — +1 金信封 • 即将推出','🎬 شاهد الإعلان — +1 مظروف ذهبي • قريبًا','🎬 विज्ञापन देखें — +1 सुनहरा लिफाफा • जल्द आ रहा है','🎬 REKLAM İZLE — +1 ALTIN ZARF • YAKINDA','🎬 OBEJRZYJ REKLAMĘ — +1 ZŁOTA KOPERTA • WKRÓTCE','🎬 BEKIJK ADVERTENTIE — +1 GOUDEN ENVELOP • BINNENKORT','🎬 SE ANNONS — +1 GULDKUVERT • KOMMER SNART'],
+['🎬 AD +1 BOOST','🎬 ANÚNCIO +1 BOOST','🎬 ANUNCIO +1 BOOST','🎬 РЕКЛАМА +1 BOOST','🎬 PUB +1 BOOST','🎬 WERBUNG +1 BOOST','🎬 PUBBLICITÀ +1 BOOST','🎬 広告 +1 BOOST','🎬 광고 +1 BOOST','🎬 广告 +1 BOOST','🎬 إعلان +1 BOOST','🎬 विज्ञापन +1 BOOST','🎬 REKLAM +1 BOOST','🎬 REKLAMA +1 BOOST','🎬 ADVERTENTIE +1 BOOST','🎬 ANNONS +1 BOOST'],
+['🎬 WATCH AD — +1 GOLD ENVELOPE','🎬 ASSISTIR ANÚNCIO — +1 ENVELOPE DOURADO','🎬 VER ANUNCIO — +1 SOBRE DORADO','🎬 СМОТРЕТЬ РЕКЛАМУ — +1 ЗОЛОТОЙ КОНВЕРТ','🎬 VOIR LA PUB — +1 ENVELOPPE DORÉE','🎬 WERBUNG ANSEHEN — +1 GOLDUMSCHLAG','🎬 GUARDA PUBBLICITÀ — +1 BUSTA DORATA','🎬 広告を見る — +1 金の封筒','🎬 광고 보기 — +1 황금 봉투','🎬 看广告 — +1 金信封','🎬 شاهد الإعلان — +1 مظروف ذهبي','🎬 विज्ञापन देखें — +1 सुनहरा लिफाफा','🎬 REKLAM İZLE — +1 ALTIN ZARF','🎬 OBEJRZYJ REKLAMĘ — +1 ZŁOTA KOPERTA','🎬 BEKIJK ADVERTENTIE — +1 GOUDEN ENVELOP','🎬 SE ANNONS — +1 GULDKUVERT'],
+['Optional reward ad — never final cards','Anúncio recompensado opcional — nunca cartas finais','Anuncio recompensado opcional — nunca cartas finales','Необязательная реклама с наградой — никогда финальные карты','Pub récompensée facultative — jamais de cartes finales','Optionale Belohnungswerbung — nie finale Karten','Pubblicità premiata facoltativa — mai carte finali','任意の報酬広告 — 最終カードは対象外','선택형 보상 광고 — 최종 카드는 없음','可选奖励广告 — 永不提供最终卡','إعلان مكافأة اختياري — لا بطاقات نهائية أبدًا','वैकल्पिक इनाम विज्ञापन — कभी अंतिम कार्ड नहीं','İsteğe bağlı ödüllü reklam — asla final kart yok','Opcjonalna reklama z nagrodą — nigdy kart finalnych','Optionele beloningsadvertentie — nooit finale kaarten','Valfri belöningsannons — aldrig slutkort'],
+['🎬 COMING SOON','🎬 EM BREVE','🎬 PRONTO','🎬 СКОРО','🎬 BIENTÔT','🎬 BALD','🎬 PRESTO','🎬 近日公開','🎬 곧 출시','🎬 即将推出','🎬 قريبًا','🎬 जल्द आ रहा है','🎬 YAKINDA','🎬 WKRÓTCE','🎬 BINNENKORT','🎬 KOMMER SNART'],
 ['CREDITS buy cards','CRÉDITOS compram cartas','CRÉDITOS compran cartas','КРЕДИТЫ покупают карты','CRÉDITS achètent des cartes','CREDITS kaufen Karten','CREDITI comprano carte','クレジットでカード購入','크레딧으로 카드 구매','信用点买卡','الاعتمادات تشتري البطاقات','क्रेडिट से कार्ड खरीदें','KREDİ kart alır','KREDYTY kupują karty','CREDITS kopen kaarten','CREDITS köper kort'],
 ['RUNES','RUNAS','RUNAS','РУНЫ','RUNES','RUNEN','RUNE','ルーン','룬','符文','رونات','रून','RÜNLER','RUNY','RUNEN','RUNOR'],
 ['ENVELOPES','ENVELOPES','SOBRES','КОНВЕРТЫ','ENVELOPPES','UMSCHLÄGE','BUSTE','封筒','봉투','信封','مظاريف','लिफाफे','ZARFLAR','KOPERTY','ENVELOPPEN','KUVERT'],
@@ -1183,7 +1228,12 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
   rr(8,144,50,54,14,'rgba(5,5,12,.9)',envN>0?'#ffd700':'#8a6d1f',envN>0?2.5:1.6);
   xfit('envelope',33,165,38*ep,30*ep,.98,0,true);
   txt('✉ '+envN,33,191,9,envN>0?'#ffd700':'#ffe98a','center',900);
-  buttons.push({id:'goEnvelopes',x:8,y:144,w:50,h:54})}
+  buttons.push({id:'goEnvelopes',x:8,y:144,w:50,h:54});
+  rr(8,204,50,54,14,'rgba(5,5,12,.9)','#ffd700',2.2);
+  txt('🎬',33,224,20,'#ffd700','center',900);
+  txt('AD +1',33,243,9,'#ffe98a','center',900);
+  txt('BOOST',33,254,8,'#ffe98a','center',900);
+  buttons.push({id:'rewardAdBoost',x:8,y:204,w:50,h:54})}
  const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.13:0;
  S.heartKick=Math.max(0,S.heartKick-2.7*DT);
  const beat=reduced?0:Math.pow(Math.max(0,Math.sin(now/310)),3)*.045
@@ -1231,11 +1281,11 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
  const nb2=marryList().find(e=>!marryDone(e));
  txtFit(`NEXT: LV ${S.level+1} • +1 Heart Boost in ${100-S.heartTap} taps${nb2?' • marry '+nb2.name+(marryOwned(nb2)?' free':' '+nb2.cost+' credits'):''}`,W/2,py+132,11,W-32,'#9be7ff','center',900,7);
  const bw3t=(W-52)/3;
- button('goShop','⭐ SHOP',16,py+144,bw3t,40,12.5,72);
- button('goEnvelopes','✉ ENVELOPES',20+bw3t,py+144,bw3t,40,10.5,72);
- button('goCards','📚 CARDS',24+2*bw3t,py+144,bw3t,40,11.5,72);
- const bw=W-56,by=H-150;
- statusBar(28,by,bw,30,S.heartTap/100,`HEART TAP ${S.heartTap}/100 — ${100-S.heartTap} taps = +1 Boost`,'#ffb347');
+ button('goShop','⭐ SHOP',16,py+142,bw3t,34,12.5,72);
+ button('goEnvelopes','✉ ENVELOPES',20+bw3t,py+142,bw3t,34,10.5,72);
+ button('goCards','📚 CARDS',24+2*bw3t,py+142,bw3t,34,11.5,72);
+ const bw=W-56,by=H-136;
+ statusBar(28,by,bw,22,S.heartTap/100,`HEART TAP ${S.heartTap}/100 — ${100-S.heartTap} taps = +1 Boost`,'#ffb347');
  button('useBoost',brideUnlocked(eb)?`UPGRADE ${eb.name}: LV ${elv}→${elv+1} • COST ${ecost} BOOST`:`MARRY ${eb.name} FIRST`,W/2-165,H-112,330,44,13);
  nav()}
 /* ---- MARRY / UNLOCK ----
@@ -2178,22 +2228,25 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
   centerTxt('Free path stays: 100 Heart TAP = 1 Boost. Stars only speed it up.',168,11,'#eee');
   if(!SHOP.length){panel(16,190,contentW,96);centerTxt('Loading Stars products…',222,15,'#fff');
    centerTxt(S.shopStatus,246,11,'#ccc');button('retryShop','RETRY SHOP',cx-90,258,180,38,13)}
-  SHOP.forEach((it,i)=>{const y=184+i*74;panel(16,y,contentW,66);
-   fit('star',48,y+33,42,42,.96,0,true);
+  SHOP.forEach((it,i)=>{const y=178+i*62;panel(16,y,contentW,56);
+   fit('star',48,y+28,38,38,.96,0,true);
    const benefit=it[3]||(/envelope/i.test(it[0])?'Gold Envelopes: bonus credits/cards path'
      :/founder/i.test(it[0])?'Founder Pack: Boost + founder status'
      :/boost/i.test(it[0])?'Heart Boost: evolve cards faster':'Acceleration only — never final cards');
    {let tt=tr(it[0]);ctx.font='800 14px system-ui,sans-serif';
     while(tt.length>4&&ctx.measureText(tt).width>contentW-184)tt=tt.slice(0,-2);
-    txt(tt,86,y+18,14,'#fff','left')}
+    txt(tt,86,y+15,13.5,'#fff','left')}
    {let bt=tr(benefit);ctx.font='800 10.5px system-ui,sans-serif';
     const full=bt;while(bt.length>4&&ctx.measureText(bt).width>contentW-184)bt=bt.slice(0,-2);
-    txt(bt===full?bt:bt.trimEnd()+'…',86,y+38,10.5,'#ccc','left')}
-   txt(it[1],86,y+55,13,'#ffd700','left');
-   button('buy'+i,'BUY ⭐',16+contentW-96,y+13,88,40,13)});
-  if(SHOP.length)centerTxt(S.shopStatus,184+SHOP.length*74+12,11,'#eee');
+    txt(bt===full?bt:bt.trimEnd()+'…',86,y+32,10,'#ccc','left')}
+   txt(it[1],86,y+48,12.5,'#ffd700','left');
+   button('buy'+i,'BUY ⭐',16+contentW-96,y+9,88,38,13)});
+  {const ay=178+Math.max(1,SHOP.length)*62+4;panel(16,ay,contentW,52);
+   button('rewardAdEnvelope',adConfigured()?'🎬 WATCH AD — +1 GOLD ENVELOPE':'🎬 WATCH AD — +1 GOLD ENVELOPE • COMING SOON',24,ay+6,contentW-16,28,11.5);
+   centerTxt('Optional reward ad — never final cards',ay+44,9.5,'#9be7ff')}
+  if(SHOP.length)centerTxt(S.shopStatus,178+SHOP.length*62+66,10,'#eee');
   /* STATUS: proximas compras possiveis (saldo, pronto/faltante, taps) */
-  {const sy=184+SHOP.length*74+26,cr=Math.floor(S.credits),nc=nextLockedCard(),
+  {const sy=178+Math.max(1,SHOP.length)*62+76,cr=Math.floor(S.credits),nc=nextLockedCard(),
     nb=marryList().find(e=>!marryDone(e)),eb=BRIDES[S.albumCard],elv=brideLv(eb),
     gain=tapMult()*(weddingActive()?2:1),
     ready=c=>cr>=c?'READY ✓':'missing '+(c-cr)+' • ~'+tapsToAfford(c)+' taps';
@@ -2410,6 +2463,8 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id.startsWith('panel-')){morePanel=id.slice(6);if(morePanel==='online')refreshOnline()}
  else if(id==='buyEnvelope')buyEnvelope();
  else if(id.startsWith('buySuit')){if(S.forgeArm!==id){S.forgeArm=id;S.lastAction='ACQUIRE SUIT — tap again to confirm'}else{S.forgeArm='';acquireSuitForCard(SUITS[+id.slice(7)][0],BRIDES[S.fuseB])}}
+ else if(id==='rewardAdBoost')watchRewardAd('boost');
+ else if(id==='rewardAdEnvelope')watchRewardAd('envelope');
  else if(id.startsWith('buy'))buyStars(+id.slice(3));
  else if(id==='goDuel'){scene='duel';S.sceneAnim=reduced?1:0;sfx('tap')}
  else if(id==='goPairs'){scene='pairs';S.sceneAnim=reduced?1:0;sfx('magic')}
@@ -2484,7 +2539,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
  if(y>H-64){const ns=tabs[Math.min(tabs.length-1,Math.floor(x/(W/tabs.length)))][0];
   if(ns!==scene){scene=ns;S.sceneAnim=reduced?1:0;sfx('tap')}
   if(scene==='album'&&S.flipTarget)S.logoPresent=0;return}
- if(scene==='tap'&&x<62&&y>=84&&y<=198){const lb=[...buttons].reverse().find(b=>b.x<62&&(b.id==='useBoost'||b.id==='goEnvelopes')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+ if(scene==='tap'&&x<62&&y>=84&&y<=258){const lb=[...buttons].reverse().find(b=>b.x<62&&(b.id==='useBoost'||b.id==='goEnvelopes'||b.id==='rewardAdBoost')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(lb){handleButton(lb.id);return}}
  if(scene==='tap'&&y>86&&y<H-392&&x>14&&x<W-14){tapHeart(x,y);return}
  const b=[...buttons].reverse().find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
@@ -2513,7 +2568,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,pairAttack,newPairDuel,taunt,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,watchRewardAd,adsConfig:()=>JSON.parse(JSON.stringify(ADS_CONFIG)),adConfigured,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
