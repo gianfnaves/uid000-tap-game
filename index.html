@@ -20,7 +20,9 @@
    transitions, and a full-screen BOOST grade-up ceremony (rays, dragon
    sigil, grade-frame morph, gems docking, fireworks). dt-based, capped,
    quality-scaled, reduced-motion respected.
-   Server actions use the real API, gated on Telegram initData; nothing faked. */
+   Server actions use the real API, gated on Telegram initData; nothing faked.
+   Adequacy 24/12: original collection/loadout gameplay, Wedding and Meme
+   Guide separated, optional rewarded-ad placement, no mechanic removed. */
 const cv=document.getElementById('game'),ctx=cv.getContext('2d',{alpha:false});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const API='https://gianfnaves-uid000-game-api.hf.space';
@@ -48,7 +50,7 @@ function watchRewardAd(kind){kind=['envelope','gem','summon'].includes(kind)?kin
  const st=adStateToday();
  if(st.count>=ADS_CONFIG.dailyCap){S.lastAction='Daily reward-ad limit reached — free path stays open';sfx('tap');return false}
  if(Date.now()-st.last<ADS_CONFIG.cooldownSeconds*1000){S.lastAction='Reward ad cooling down — try again soon';sfx('tap');return false}
- if(!adConfigured()){S.lastAction='🎬 Reward ads coming soon — account approval pending. No ad shown, nothing charged.';
+ if(!adConfigured()){S.lastAction='🎬 OPTIONAL reward ad coming soon — approval pending. No ad shown, no reward, game stays free.';
   S.shopStatus=S.lastAction;floaters.push({x:W/2,y:H*.3,s:'🎬 COMING SOON',life:1.6,size:24,color:'#ffe98a'});sfx('tap');return false}
  const grant=()=>{st.count++;st.last=Date.now();adSaveToday(st);
   ensureEconomy();
@@ -91,10 +93,10 @@ function goal(){/* faixa reservada abaixo do HUD fixo (HUD termina em y=74):
    texto CENTRADO em W/2, largura simetrica (margem 55 dos dois lados,
    sem invadir o botao ? em x=W-50) e sem encostar no conteudo (y>=96) */
  let fs=13;ctx.font=`900 ${fs}px system-ui,sans-serif`;
- while(fs>7.5&&ctx.measureText(tr(GOALS[scene]||'')).width>W-126){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
+ while(fs>7.5&&ctx.measureText(tr(GOALS[scene]||'')).width>W-198){fs-=.5;ctx.font=`900 ${fs}px system-ui,sans-serif`}
  const tw=ctx.measureText(tr(GOALS[scene]||'')).width;
- goalBox={x:W/2-tw/2,y:82,w:tw,h:14,cx:W/2,cy:89};
- txt(GOALS[scene]||'',W/2,89,fs,'#ffe98a','center',900)}
+ goalBox={x:(W-72)/2-tw/2,y:82,w:tw,h:14,cx:(W-72)/2,cy:89};
+ txt(GOALS[scene]||'',(W-72)/2,89,fs,'#ffe98a','center',900)}
 let fpsEMA=60,quality=2; /* 2 full, 1 reduced DPR, 0 minimal effects */
 /* Real universe ids/costs from the production game. unlocked/lv are derived
    from the server state only — never seeded. */
@@ -117,7 +119,7 @@ const S={boost:0,credits:0,energy:0,taps:0,heartTap:0,combo:0,boostUntil:0,
  shake:0,flash:0,sceneAnim:1,flipFrom:0,flipT:1,celebT:0,hpRivalShown:100,hpMineShown:100,btnPress:'',btnPressT:0,ambientT:0,
  sigilTaps:0,sigilDone:0,boostCooldownUntil:0,weddingUses:0,round:1,turn:'you',anvilVar:Math.floor(Math.random()*3),diceCd:0,muted:false,apiStatus:'API: checking…',mpStatus:'Multiplayer: not queued',
  auctionStatus:'Auction: loading listings…',listings:[],shopStatus:'Stars shop: acceleration only, never final cards',
- battleOver:false,battleResult:'',battleReward:0,battleBusy:false,battleId:0,duelCard:0,duelRival:1,duelHpMine:60,duelHpRival:60,duelRound:1,duelBusy:false,duelWins:0,duelMsg:'Tap ATTACK — the dice decides your damage, then the rival rolls.',pairA:0,pairB:2,pairRivalA:1,pairRivalB:3,pairHpMine:90,pairHpRival:90,pairRound:1,pairBusy:false,pairWins:0,pairMsg:'Your duo vs rival duo! Tap ATTACK — the dice decides, then the rival duo rolls.',taunt:null,tauntCd:0,battleMsg:'Tap a hand card, then PLAY CARD — the dice decides damage',diceShown:6,diceFinal:6,diceAnim:0,diceLabel:'',
+ battleOver:false,battleResult:'',battleReward:0,battleBusy:false,battleId:0,duelCard:0,duelRival:1,duelCardId:'debra',duelRivalId:'starlight',pairIds:['debra','wednesday'],pairRivalIds:['starlight','joyce'],handIds:['debra','starlight','wednesday','joyce'],rivalHandIds:['starlight','joyce','widow','debra'],duelHpMine:60,duelHpRival:60,duelRound:1,duelBusy:false,duelWins:0,duelMsg:'Tap ATTACK — the dice decides your damage, then the rival rolls.',pairA:0,pairB:2,pairRivalA:1,pairRivalB:3,pairHpMine:90,pairHpRival:90,pairRound:1,pairBusy:false,pairWins:0,pairMsg:'Your duo vs rival duo! Tap ATTACK — the dice decides, then the rival duo rolls.',taunt:null,tauntCd:0,battleMsg:'Tap a hand card, then PLAY CARD — the dice decides damage',diceShown:6,diceFinal:6,diceAnim:0,diceLabel:'',
  lastAction:'Tap the golden heart'};
 Object.defineProperty(S,'level',{get(){if(!P)return 0;
  const earned=Math.floor(Math.sqrt(Math.max(0,P.totalEarned||0)/180))+1;
@@ -473,11 +475,18 @@ function drawLockedOverlay(cx,cy,w,h){
    da largura da carta, nunca estourando a marcacao. */
 function drawCardFront(o,cx,cy,w,h,now,alpha=1){
  w=Math.min(w,h*.5625);h=w/.5625; /* grade frame aspect 576x1024, never stretched */
- const lv=Math.max(1,o.lv||1),gi=gradeIdx(lv),slots=cardSlots(o.id);
+ if(o.maxComplete&&o.img){mist(now,cx,cy,w*1.2,h*.85,.5);ctx.save();ctx.globalAlpha=alpha;
+  containImg(ctx,o.img,cx-w/2,cy-h/2,w,h);ctx.restore();
+  if(o.locked)drawLockedOverlay(cx,cy,w,h);return}
+ const lv=o.maxComplete?15:Math.max(1,o.lv||1),gi=o.maxComplete?14:gradeIdx(lv),slots=cardSlots(o.id);
  const ench=P&&P.cardEnchants&&P.cardEnchants[o.id];
  mist(now,cx,cy,w*1.25,h*.85,.55);
  ctx.save();ctx.globalAlpha=alpha;
  fit('grade'+gi,cx,cy,w,h,o.frameAlpha==null?1:o.frameAlpha);
+ if(gi===14){/* approved 000 frame art carries wrong top label: correct it in-game */
+  rr(cx-w*.20,cy-h/2+h*.012,w*.40,h*.092,Math.max(6,w*.035),'rgba(8,4,18,.96)','#ffd700',2);
+  txt('000',cx,cy-h/2+h*.043,Math.max(10,w*.075),'#ffd700','center',900);
+  txt('MAX GRADE',cx,cy-h/2+h*.078,Math.max(6,w*.038),'#fff3c4','center',900)}
  /* janela real MEDIDA na moldura aprovada 576x1024 (23/12 print
     roxo): trilhos internos x 54-72 e 504-522, topo y 125-142,
     base y 672-688; interior livre x 72-504 (12,5%-87,5%),
@@ -726,6 +735,7 @@ function syncFromServer(){if(!P)return;ensureEconomy();
  S.sigilTaps=Math.max(0,Math.floor(Number(P.sigilTaps)||0));
  S.sigilDone=Math.max(0,Math.floor(Number(P.sigilDone)||0));
  S.duelWins=Math.max(0,Math.floor(Number(P.duelStats&&P.duelStats.wins)||0));S.pairWins=Math.max(0,Math.floor(Number(P.duelStats&&P.duelStats.pairWins)||0));
+ if(typeof ensureLoadout==='function')ensureLoadout();
  if(checkCardAffordable())markDirty()}
 let saveTimer=0,saving=false,saveDirty=false;
 /* AVISO: tem credito p/ comprar nova carta de grade (uma vez por carta) */
@@ -1169,7 +1179,7 @@ function drawCatalogBig(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
  const sub=c.world+' • '+c.cat+(c.cat==='MAX'?' — marry the base card'
   :owned?'':seasonBrideLocked(c)?' • 🔒 SEASON DEC 25':' • '+c.cost+' credits to unlock')
   +(typeof followerSealForCard==='function'&&followerSealForCard(c.id)?' • ★ FOLLOWER':'');
- drawCardFront({id:c.id,name:c.name,img:catImg(c),sub,lv,owned,
+ drawCardFront({id:c.id,name:c.name,img:catImg(c),sub,lv:c.cat==='MAX'?15:lv,owned,maxComplete:c.cat==='MAX',
   frameAlpha:owned?1:.92,photoAlpha:owned?1:.85,locked:!owned},cx,cy,w,h,now,1)}
 function drawCatalogBack(c,cx,cy,w,h,now){w=Math.min(w,h*.5625);h=w/.5625;
  const x=cx-w/2,y=cy-h/2,hx=x+w*.04,hy=y+h*.032,hw=w*.92,hh=h*.518;
@@ -1217,6 +1227,186 @@ function buyCatalogCard(id){const c=CATALOG.find(z=>z.id===id);if(!c||c.cat==='M
  S.credits-=c.cost;P.unlocked.push(c.id);if(!P.cardLevels[c.id])P.cardLevels[c.id]=1;
  catDetail=`${c.name} • ${c.world} • OWNED LV 1 • GRADE ${cardTier(c)}`;
  S.lastAction=`${c.name} unlocked LV 1 for ${c.cost} credits`;celebrate(W/2,H*.34);S.flash=.5;sfx('marry');markDirty();return true}
+
+/* ---- ADEQUACY: original collection gameplay (24/12) ----
+   Duel, pair duel and battle use the player's real owned collection from
+   every universe. Locked cards are visible in CARDS/Wedding, never fighters.
+   Wedding MAX cards stay in Wedding/MARRY and enter a fight only when the
+   base card is owned and the player deliberately selects the MAX card.
+   Meme Guide never contains Wedding or MAX cards. No mechanic is removed:
+   dice, mana, board, forge, shop, envelopes, season and progress remain. */
+let picker=null,loadoutHydrated=false,guideMenuOpen=false,memeGuideOpen=false,weddingGuideOpen=false,memeIdx=0;
+const baseCardId=id=>String(id||'').replace(/-max$/,'');
+const catalogById=id=>CATALOG.find(c=>c.id===id)||null;
+const isMaxCard=c=>!!(c&&(c.cat==='MAX'||String(c.id).endsWith('-max')));
+function playableOwned(c){return !!(c&&catalogOwned(c)&&!seasonBrideLocked(c))}
+function playableLevel(c){if(!c)return 1;if(isMaxCard(c))return 15;
+ return Math.max(1,Math.floor(Number(P&&P.cardLevels&&P.cardLevels[c.id])||1))}
+function playablePower(c){const lv=playableLevel(c);
+ const gems=(cardSlots(c.id)||[]).filter(Boolean).length;
+ const ench=(P&&P.cardEnchants&&P.cardEnchants[c.id])?3:0;
+ return {lv,gems,ench,base:6+lv+gems*2+ench}}
+function playableCards(){return CATALOG.filter(playableOwned)
+ .sort((a,b)=>(isMaxCard(a)?1:0)-(isMaxCard(b)?1:0)||playablePower(b).base-playablePower(a).base||a.name.localeCompare(b.name))}
+function rivalCards(){return CATALOG.filter(c=>c.cat!=='MAX'&&!seasonBrideLocked(c))}
+function drawPlayableCard(c,cx,cy,w,h,now,alpha=1,lockMark=true){
+ if(!c)return false;const bi=BRIDES.findIndex(b=>b.id===c.id);
+ if(isMaxCard(c)){drawCardFront({id:c.id,name:c.name,img:catImg(c),sub:c.world+' • WEDDING MAX',
+   lv:15,owned:playableOwned(c),locked:!!(lockMark&&!playableOwned(c)),maxComplete:true},cx,cy,w,h,now,alpha);return true}
+ if(bi>=0){drawCompleteCard(BRIDES[bi],cx,cy,w,h,now,alpha,true,lockMark);return true}
+ drawCardFront({id:c.id,name:c.name,img:catImg(c),sub:c.world+' • '+c.cat,
+  lv:playableLevel(c),owned:playableOwned(c),locked:!!(lockMark&&!playableOwned(c))},cx,cy,w,h,now,alpha);return true}
+function saveLoadout(){if(!P)return;ensureEconomy();
+ P.loadout={duelId:S.duelCardId,pairIds:S.pairIds.slice(),battleIds:S.handIds.slice()};
+ markDirty()}
+function syncLegacyLoadout(){
+ const bi=id=>BRIDES.findIndex(b=>b.id===id);
+ S.duelCard=Math.max(0,bi(S.duelCardId));S.duelRival=Math.max(0,bi(S.duelRivalId));
+ S.pairA=Math.max(0,bi(S.pairIds[0]));S.pairB=Math.max(0,bi(S.pairIds[1]));
+ S.pairRivalA=Math.max(0,bi(S.pairRivalIds[0]));S.pairRivalB=Math.max(0,bi(S.pairRivalIds[1]));
+ S.hand=S.handIds.map(id=>bi(id))}
+function ensureLoadout(){if(!P)return;ensureEconomy();
+ const owned=playableCards(),ownedIds=owned.map(c=>c.id),saved=P.loadout||{};
+ const pick=(id,fallback)=>ownedIds.includes(id)?id:(ownedIds.includes(fallback)?fallback:(ownedIds[0]||fallback));
+ /* Saved loadout hydrates once; after that the player's current choice
+    wins, so starting a duel never reverts the card just picked. */
+ if(!loadoutHydrated){S.duelCardId=pick(saved.duelId,S.duelCardId);
+  const pair0=Array.isArray(saved.pairIds)?saved.pairIds:[];
+  S.pairIds=[pick(pair0[0],S.pairIds[0]),pick(pair0[1],S.pairIds[1])];
+  const hand0=Array.isArray(saved.battleIds)?saved.battleIds:[];
+  S.handIds=[0,1,2,3].map(i=>pick(hand0[i],S.handIds[i]));loadoutHydrated=true}
+ S.duelCardId=pick(S.duelCardId,saved.duelId);
+ const pair=Array.isArray(saved.pairIds)?saved.pairIds:[];
+ S.pairIds=[pick(S.pairIds[0],pair[0]),pick(S.pairIds[1],pair[1])];
+ if(S.pairIds[1]===S.pairIds[0])S.pairIds[1]=ownedIds.find(id=>id!==S.pairIds[0])||S.pairIds[1];
+ const hand=Array.isArray(saved.battleIds)?saved.battleIds:[];
+ S.handIds=[0,1,2,3].map(i=>pick(S.handIds[i],hand[i]));
+ ownedIds.forEach(id=>{const dup=S.handIds.indexOf(id);
+  if(dup>=0&&S.handIds.indexOf(id,dup+1)>=0){
+   const free=ownedIds.find(x=>!S.handIds.includes(x));
+   if(free)S.handIds[S.handIds.indexOf(id,dup+1)]=free}});
+ const rivals=rivalCards().map(c=>c.id);
+ if(!rivals.includes(S.duelRivalId))S.duelRivalId=rivals[0]||'starlight';
+ S.pairRivalIds=S.pairRivalIds.map((id,i)=>rivals.includes(id)?id:(rivals[i]||id));
+ S.rivalHandIds=S.rivalHandIds.map((id,i)=>rivals.includes(id)?id:(rivals[i]||id));
+ syncLegacyLoadout()}
+function openPicker(target){ensureLoadout();
+ picker={target,page:0,filter:'ALL'};guideMenuOpen=false;sfx('magic');
+ S.lastAction='Choose an owned card from your collection';return true}
+function pickerTitle(){if(!picker)return'';
+ return picker.target==='duel'?'CHOOSE DUEL CARD':
+  picker.target==='pairA'?'CHOOSE DUO CARD 1':
+  picker.target==='pairB'?'CHOOSE DUO CARD 2':
+  'CHOOSE BATTLE HAND '+(Number(picker.target.slice(6))+1)+' / 4'}
+function choosePickerCard(id){const c=catalogById(id);
+ if(!picker||!playableOwned(c)){S.lastAction='Locked cards cannot fight — unlock it first';S.shake=.3;return false}
+ if(picker.target==='duel'){S.duelCardId=id;S.albumCard=Math.max(0,BRIDES.findIndex(b=>b.id===id));newDuel()}
+ else if(picker.target==='pairA'||picker.target==='pairB'){
+  const slot=picker.target==='pairA'?0:1,other=1-slot;
+  if(S.pairIds[other]===id)S.pairIds[other]=S.pairIds[slot];
+  S.pairIds[slot]=id;newPairDuel()}
+ else{const slot=Number(picker.target.slice(6));
+  const dup=S.handIds.findIndex((x,i)=>i!==slot&&x===id);
+  if(dup>=0)S.handIds[dup]=S.handIds[slot];
+  S.handIds[slot]=id;S.selected=slot;
+  if(slot<3){picker.target='battle'+(slot+1);picker.page=0;saveLoadout();syncLegacyLoadout();
+   S.lastAction=c.name+' saved in battle hand '+(slot+1)+' — choose slot '+(slot+2);sfx('magic');return true}
+  newBattle()}
+ saveLoadout();syncLegacyLoadout();picker=null;sfx('magic');
+ S.lastAction=c.name+' selected from your owned collection';return true}
+function drawPicker(now){if(!picker)return;
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.96)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const pw=Math.min(W-24,430),ph=Math.min(H-150,690),x=(W-pw)/2,y=82,cx=x+pw/2;
+ rr(x,y,pw,ph,18,'rgba(6,5,16,.99)','#d4af37');glowBorder(now,x,y,pw,ph,18);
+ txtFit(pickerTitle(),cx,y+25,16,pw-24,'#ffd700');
+ const all=playableCards();
+ txtFit('Owned only • every universe • locked cards cannot fight',cx,y+45,10.5,pw-24,'#9be7ff');
+ const filters=['ALL','WEDDINGS','SERIES','GAMES','JOJO','JUJUTSU','MAX'];
+ filters.forEach((f,i)=>{const cw=(pw-24)/filters.length,bx=x+12+i*cw,by=y+56;
+  rr(bx+1,by,cw-2,30,9,picker.filter===f?'rgba(212,175,55,.55)':'rgba(0,0,0,.65)',
+   picker.filter===f?'#ffd700':'#665522');
+  txtFit(f,bx+cw/2,by+15,9,cw-6,picker.filter===f?'#fff':'#ddd','center',900,6);
+  buttons.push({id:'pickerFilter-'+f,x:bx,y:by,w:cw,h:30})});
+ const list=all.filter(c=>picker.filter==='ALL'||c.cat===picker.filter);
+ const per=6,pages=Math.max(1,Math.ceil(list.length/per));
+ picker.page=clamp(picker.page,0,pages-1);
+ if(!list.length){txtFit('No owned card in this category yet',cx,y+190,15,pw-40,'#ff9ec4');
+  txtFit('Earn credits in TAP, then unlock cards in CARDS or MARRY.',cx,y+220,11.5,pw-40,'#fff');
+  button('pickerCards','📚 OPEN CARDS',cx-110,y+250,220,44,13)}
+ const gridY=y+96,btnY=y+ph-54,ch=Math.max(118,Math.min(176,Math.floor((btnY-28-gridY-16)/3)));
+ list.slice(picker.page*per,picker.page*per+per).forEach((c,i)=>{
+  const col=i%3,row=Math.floor(i/3),cw=(pw-36)/3;
+  const ccx=x+14+cw/2+col*(cw+4),ccy=gridY+ch/2+row*(ch+8);
+  const chosen=(picker.target==='duel'&&S.duelCardId===c.id)||
+   (picker.target==='pairA'&&S.pairIds[0]===c.id)||
+   (picker.target==='pairB'&&S.pairIds[1]===c.id)||
+   (picker.target.startsWith('battle')&&S.handIds[Number(picker.target.slice(6))]===c.id);
+  if(chosen)glowBorder(now,ccx-ch*.28125-3,ccy-ch/2-3,ch*.5625+6,ch+6,12);
+  drawPlayableCard(c,ccx,ccy,ch*.5625,ch,now,1,false);
+  txtFit('⚔ '+playablePower(c).base+' • '+c.cat,ccx,ccy+ch/2+10,9,cw-4,'#9be7ff');
+  buttons.push({id:'pickerCard-'+c.id,x:ccx-cw/2,y:ccy-ch/2,w:cw,h:ch+16})});
+ txtFit(list.length+' owned cards • page '+(picker.page+1)+'/'+pages,cx,btnY-14,10.5,pw-24,'#ffe98a');
+ button('pickerPrev','◀ PAGE',x+14,btnY,104,42,12);
+ button('pickerClose','CLOSE ✕',cx-52,btnY,104,42,12);
+ button('pickerNext','PAGE ▶',x+pw-118,btnY,104,42,12)}
+function memeCards(){return CATALOG.filter(c=>!['WEDDINGS','MAX'].includes(c.cat)&&!seasonBrideLocked(c))}
+function memeCard(){const list=memeCards();if(!list.length)return null;
+ const day=Math.floor(Date.now()/86400000);
+ return list[(day+memeIdx)%list.length]}
+function voteMeme(vote){const c=memeCard();if(!c||!P)return false;ensureEconomy();
+ P.memeVotes=P.memeVotes||{};P.memeVotes[seasonDay()+':'+c.id]=vote;
+ S.lastAction=(vote==='approve'?'APPROVE':'FREAK OUT')+' — '+c.name+' meme vote saved';
+ memeIdx++;celebrate(W/2,H*.34);sfx('magic');markDirty();return true}
+function drawGuideMenu(now){if(!guideMenuOpen)return;
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.82)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const pw=Math.min(W-40,360),x=(W-pw)/2,y=Math.max(120,H*.24),cx=W/2;
+ panel(x,y,pw,252);glowBorder(now,x,y,pw,252,18);
+ txt('UID-000 GUIDE',cx,y+34,18,'#ffd700','center',900);
+ txtFit('Meme cards and Wedding stay separate',cx,y+60,11.5,pw-30,'#9be7ff');
+ button('openMemeGuide','😂 MEME GUIDE',x+24,y+82,pw-48,48,14);
+ button('openWeddingGuide','💍 WEDDING',x+24,y+142,pw-48,48,14);
+ button('guideMenuClose','CLOSE ✕',cx-70,y+202,140,38,12)}
+function drawMemeGuide(now){if(!memeGuideOpen)return;
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.96)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const c=memeCard(),pw=Math.min(W-24,430),x=(W-pw)/2,y=82,cx=W/2,ph=Math.min(H-150,690);
+ rr(x,y,pw,ph,18,'rgba(6,5,16,.99)','#d4af37');glowBorder(now,x,y,pw,ph,18);
+ txt('😂 MEME CARDS GUIDE',cx,y+28,17,'#ffd700','center',900);
+ txtFit('Daily meme scene • vote • free path in TAP • no Wedding MAX here',cx,y+50,10.5,pw-24,'#9be7ff');
+ if(c){const ch=Math.min(360,ph-250),cw=ch*.5625;
+  drawPlayableCard(c,cx,y+72+ch/2,cw,ch,now,playableOwned(c)?1:.92,true);
+  txtFit(c.name+' • '+c.world+' • '+c.cat,cx,y+88+ch,13,pw-30,'#fff');
+  txtFit(playableOwned(c)?'OWNED — use it in DUEL / BATTLE':
+   'Locked in CARDS • '+c.cost+' credits • farm free in TAP',cx,y+112+ch,11,pw-30,'#ffe98a');
+  const bw=(pw-52)/2,by=y+ph-112;
+  button('memeApprove','👍 APPROVE',x+16,by,bw,46,13);
+  button('memeFreak','😱 FREAK OUT',x+24+bw,by,bw,46,13);
+  button('memeNext','NEXT MEME ▶',x+16,by+54,bw,40,12);
+  button('memeCards','📚 CARDS',x+24+bw,by+54,bw,40,12)}
+ button('memeGuideClose','CLOSE ✕',x+pw-92,y+12,76,34,11)}
+function drawWeddingGuide(now){if(!weddingGuideOpen)return;
+ ctx.save();ctx.fillStyle='rgba(2,1,8,.96)';ctx.fillRect(0,0,W,H);ctx.restore();
+ const pw=Math.min(W-24,430),x=(W-pw)/2,y=82,cx=W/2,ph=Math.min(H-150,690);
+ rr(x,y,pw,ph,18,'rgba(6,5,16,.99)','#d4af37');glowBorder(now,x,y,pw,ph,18);
+ txt('💍 WEDDING',cx,y+28,18,'#ffd700','center',900);
+ txtFit('MARRY • Bride Day • Day After • MAX GRADE collection',cx,y+52,11,pw-24,'#9be7ff');
+ const maxCards=CATALOG.filter(c=>c.cat==='MAX');
+ maxCards.slice(0,3).forEach((c,i)=>{const cw=(pw-44)/3,ch=cw/.5625;
+  const ccx=x+16+cw/2+i*(cw+6),ccy=y+82+ch/2;
+  drawPlayableCard(c,ccx,ccy,cw*.82,ch*.82,now,playableOwned(c)?1:.9,true);
+  txtFit(c.name,ccx,ccy+ch*.46,9.5,cw,'#ffe98a')});
+ txtFit('MAX GRADE lives only in Wedding. Select it for a fight only after owning the base card.',cx,y+330,11,pw-36,'#fff');
+ txtFit('Bride Day and Day After stay with each wedding universe.',cx,y+356,11,pw-36,'#ffe98a');
+ button('weddingOpenMarry','💍 OPEN MARRY',x+24,y+392,pw-48,50,14);
+ button('weddingMaxCards','👑 MAX COLLECTION',x+24,y+454,pw-48,50,14);
+ button('weddingGuideClose','CLOSE ✕',cx-70,y+ph-58,140,42,12)}
+function openTelegramPlay(){
+ try{if(TG&&TG.openTelegramLink){TG.openTelegramLink(TELEGRAM_URL);return true}
+  if(TG&&TG.openLink){TG.openLink(TELEGRAM_URL);return true}}catch(e){}
+ const opened=window.open(TELEGRAM_URL,'_blank','noopener,noreferrer');
+ if(opened)return true;
+ S.lastAction='Telegram link blocked by the browser — open @copieimeupromptbot in Telegram';
+ return false}
+
 const weddingActive=()=>Date.now()<S.boostUntil;
 const weddingReady=()=>!weddingActive()&&Date.now()>=S.boostCooldownUntil;
 const weddingLeft=()=>Math.max(0,Math.ceil((S.boostUntil-Date.now())/1000));
@@ -1720,8 +1910,8 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
   buttons.push({id:'goEnvelopes',x:8,y:144,w:50,h:54});
   rr(8,204,50,54,14,'rgba(5,5,12,.9)','#ffd700',2.2);
   txt('🎬',33,224,20,'#ffd700','center',900);
-  txt('AD +1',33,243,9,'#ffe98a','center',900);
-  txt('BOOST',33,254,8,'#ffe98a','center',900);
+  txt('OPTIONAL',33,242,7.5,'#ffe98a','center',900);
+  txt('+1 BOOST',33,254,8,'#ffe98a','center',900);
   buttons.push({id:'rewardAdBoost',x:8,y:204,w:50,h:54});drawSeasonButton(now);drawFollowerButton(now)}
  const kick=S.heartKick>0?Math.sin(S.heartKick*Math.PI)*.13:0;
  S.heartKick=Math.max(0,S.heartKick-2.7*DT);
@@ -1930,17 +2120,17 @@ function drawAlbum(now){drawBackdrop();buttons.length=0;goal();
 /* ---- DUEL 1x1 (diferente da BATTLE): sua carta contra a carta rival,
    sem mana, sem tabuleiro, sem mao. O dado decide os DOIS ataques:
    1 = raspao, 6 = critico. HP 60, recompensa em creditos ao vencer. ---- */
-function duelPower(bride){const gems=(cardSlots(bride.id)||[]).filter(Boolean).length;
- const ench=(P&&P.cardEnchants&&P.cardEnchants[bride.id])?3:0;
- return {lv:brideLv(bride),gems,ench,base:6+brideLv(bride)+gems*2+ench}}
-function newDuel(){S.duelHpMine=60;S.duelHpRival=60;S.duelRound=1;S.duelBusy=false;
- let r=Math.floor(Math.random()*BRIDES.length);
- if(r===S.duelCard)r=(r+1)%BRIDES.length;S.duelRival=r;
+function duelPower(card){const c=card&&card.cat?card:catalogById(card&&card.id);
+ return c?playablePower(c):{lv:1,gems:0,ench:0,base:7}}
+function newDuel(){ensureLoadout();S.duelHpMine=60;S.duelHpRival=60;S.duelRound=1;S.duelBusy=false;
+ const rivals=rivalCards().filter(c=>c.id!==baseCardId(S.duelCardId));
+ const rival=rivals[Math.floor(Math.random()*rivals.length)]||catalogById('starlight');
+ S.duelRivalId=rival.id;syncLegacyLoadout();
  S.duelMsg='New duel! Tap ATTACK — the dice decides your damage, then the rival rolls.';
  S.lastAction='Duel started';return true}
 function duelAttack(){if(S.duelBusy||S.diceAnim>0)return false;
- const mine=BRIDES[S.duelCard],rival=BRIDES[S.duelRival];
- if(!brideUnlocked(mine)){S.duelMsg=mine.name+' is locked — marry her first (MARRY), or CHANGE CARD.';
+ ensureLoadout();const mine=catalogById(S.duelCardId),rival=catalogById(S.duelRivalId);
+ if(!playableOwned(mine)){S.duelMsg=(mine?mine.name:'Card')+' is locked — unlock it first, or CHANGE CARD.';
   S.shake=.3;return false}
  if(S.duelHpRival<=0||S.duelHpMine<=0){newDuel();return true}
  S.duelBusy=true;const pw=duelPower(mine);
@@ -1966,7 +2156,7 @@ function duelAttack(){if(S.duelBusy||S.diceAnim>0)return false;
   setTimeout(()=>{ /* rival rola o dado dele, visivel tambem */
    const rf=1+Math.floor(Math.random()*6);S.duelMsg+='  Rival rolls…';
    startDiceRoll(rf,'duel-rival',rd=>{
-    let rdmg=rd===1?2:5+rd*2+Math.floor(brideLv(rival)/2);
+    let rdmg=rd===1?2:5+rd*2+Math.floor(playableLevel(rival)/2);
     if(rd===6)rdmg=Math.round(rdmg*1.5);
     S.duelHpMine=Math.max(0,S.duelHpMine-rdmg);S.shake=Math.max(S.shake,.3);
     shockwave(W*.3,560,'#ff5577',130,5);burst(W*.3,560,22,'shard','#ff8fab');
@@ -2025,17 +2215,20 @@ function drawDuelTabs(){const y=98,h=28,w1=W/2-20,w2=W/2-68;
    dado decide os dois ataques, HP 90, sinergia de naipes diferentes.
    Tocar nas suas cartas troca cada vaga da dupla. ---- */
 function duoPower(a,b){const pa=duelPower(a),pb=duelPower(b);
- const sa=cardSuit(a.id)||BRIDE_SUIT[a.id],sb=cardSuit(b.id)||BRIDE_SUIT[b.id];
+ const sa=cardSuit(a.id)||BRIDE_SUIT[a.id]||'heart',sb=cardSuit(b.id)||BRIDE_SUIT[b.id]||'gold';
  const synergy=(sa&&sb&&sa!==sb)?3:0;
  return {base:pa.base+pb.base+synergy,synergy}}
-function newPairDuel(){S.pairHpMine=90;S.pairHpRival=90;S.pairRound=1;S.pairBusy=false;
- let a=Math.floor(Math.random()*BRIDES.length),b=Math.floor(Math.random()*BRIDES.length);
- if(b===a)b=(b+1)%BRIDES.length;S.pairRivalA=a;S.pairRivalB=b;
+function newPairDuel(){ensureLoadout();S.pairHpMine=90;S.pairHpRival=90;S.pairRound=1;S.pairBusy=false;
+ const rivals=rivalCards().filter(c=>!S.pairIds.map(baseCardId).includes(c.id));
+ const a=rivals[Math.floor(Math.random()*rivals.length)]||catalogById('starlight');
+ const rest=rivals.filter(c=>c.id!==a.id);
+ const b=rest[Math.floor(Math.random()*rest.length)]||catalogById('joyce');
+ S.pairRivalIds=[a.id,b.id];syncLegacyLoadout();
  S.pairMsg='New pair duel! Tap ATTACK — the dice decides, then the rival duo rolls.';
  S.lastAction='Pair duel started';return true}
 function pairAttack(){if(S.pairBusy||S.diceAnim>0)return false;
- const A=BRIDES[S.pairA],B=BRIDES[S.pairB],RA=BRIDES[S.pairRivalA],RB=BRIDES[S.pairRivalB];
- if(!brideUnlocked(A)||!brideUnlocked(B)){S.pairMsg='Your duo has a locked card — marry her first (MARRY), or CHANGE DUO.';
+ ensureLoadout();const A=catalogById(S.pairIds[0]),B=catalogById(S.pairIds[1]),RA=catalogById(S.pairRivalIds[0]),RB=catalogById(S.pairRivalIds[1]);
+ if(!playableOwned(A)||!playableOwned(B)||A.id===B.id){S.pairMsg='Your duo needs two different owned cards — tap CHANGE DUO.';
   S.shake=.3;return false}
  if(S.pairHpRival<=0||S.pairHpMine<=0){newPairDuel();return true}
  S.pairBusy=true;const pw=duoPower(A,B);
@@ -2061,7 +2254,7 @@ function pairAttack(){if(S.pairBusy||S.diceAnim>0)return false;
   setTimeout(()=>{
    const rf=1+Math.floor(Math.random()*6);S.pairMsg+='  Rival duo rolls…';
    startDiceRoll(rf,'pair-rival',rd=>{
-    let rdmg=rd===1?3:8+rd*2+Math.floor((brideLv(RA)+brideLv(RB))/2);
+    let rdmg=rd===1?3:8+rd*2+Math.floor((playableLevel(RA)+playableLevel(RB))/2);
     if(rd===6)rdmg=Math.round(rdmg*1.5);
     S.pairHpMine=Math.max(0,S.pairHpMine-rdmg);S.shake=Math.max(S.shake,.3);
     shockwave(W/2,H*.62,'#ff5577',140,5);burst(W/2,H*.62,22,'shard','#ff8fab');
@@ -2077,14 +2270,14 @@ function pairAttack(){if(S.pairBusy||S.diceAnim>0)return false;
    })},650)});
  return true}
 function drawPairs(now){drawBackdrop();buttons.length=0;goal();drawDuelTabs();
- const A=BRIDES[S.pairA],B=BRIDES[S.pairB],RA=BRIDES[S.pairRivalA],RB=BRIDES[S.pairRivalB];
+ ensureLoadout();const A=catalogById(S.pairIds[0]),B=catalogById(S.pairIds[1]),RA=catalogById(S.pairRivalIds[0]),RB=catalogById(S.pairRivalIds[1]);
  const compact=H<820,cw=compact?68:96,ch=cw/.5625;
  const lx=W*.3,rx=W*.7;
  txt('👹 RIVAL DUO',W/2,140,12,'#ff99aa','center',900);
  txtFit(`Round ${S.pairRound} • Pair wins ${S.pairWins}`,16,140,10,150,'#9be7ff','left',900,7);
  const rcy=150+ch/2;
- drawCompleteCard(RA,lx,rcy,cw,ch,now,1,true,false);
- drawCompleteCard(RB,rx,rcy,cw,ch,now,1,true,false);
+ drawPlayableCard(RA,lx,rcy,cw,ch,now,1,false);
+ drawPlayableCard(RB,rx,rcy,cw,ch,now,1,false);
  fit('vs',W/2,rcy,46,40,.97,Math.sin(now/900)*.06,true);
  const rhy=150+ch+8;
  hpBar(W/2-130,rhy,260,S.pairHpRival,90,'#ff5577','RIVAL DUO HP');
@@ -2099,8 +2292,8 @@ function drawPairs(now){drawBackdrop();buttons.length=0;goal();drawDuelTabs();
  const mhy=dy+48;
  hpBar(W/2-130,mhy,260,S.pairHpMine,90,'#37d67a','YOUR DUO HP');
  const mcy=mhy+26+ch/2;
- drawCompleteCard(A,lx,mcy,cw,ch,now,brideUnlocked(A)?1:.6,true);
- drawCompleteCard(B,rx,mcy,cw,ch,now,brideUnlocked(B)?1:.6,true);
+ drawPlayableCard(A,lx,mcy,cw,ch,now,playableOwned(A)?1:.6,true);
+ drawPlayableCard(B,rx,mcy,cw,ch,now,playableOwned(B)?1:.6,true);
  buttons.push({id:'pairCycleA',x:lx-cw/2,y:mcy-ch/2,w:cw,h:ch});
  buttons.push({id:'pairCycleB',x:rx-cw/2,y:mcy-ch/2,w:cw,h:ch});
  drawTauntRow(now,H-218);
@@ -2117,15 +2310,15 @@ function drawPairs(now){drawBackdrop();buttons.length=0;goal();drawDuelTabs();
  drawTauntFx(now);nav()}
 
 function drawDuel(now){drawBackdrop();buttons.length=0;goal();
- const mine=BRIDES[S.duelCard],rival=BRIDES[S.duelRival];
+ ensureLoadout();const mine=catalogById(S.duelCardId),rival=catalogById(S.duelRivalId);
  drawDuelTabs();
  /* cartas GRANDES lado a lado: rival esquerda, voce direita, VS no corredor */
  const cw=Math.min(146,(W-72)/2,Math.max(96,(H-580)*.5625)),ch=cw/.5625;
  const rx=W*.265,mx=W*.735,top=132,cy=top+ch/2;
  txt('👹 RIVAL',rx,top+ch+8,11,'#ff99aa','center',900);
  txt('♥ YOU',mx,top+ch+8,11,'#ffd700','center',900);
- drawCompleteCard(rival,rx,cy,cw,ch,now,1,true,false); /* rival: sem marca locked */
- drawCompleteCard(mine,mx,cy,cw,ch,now,brideUnlocked(mine)?1:.6,true);
+ drawPlayableCard(rival,rx,cy,cw,ch,now,1,false); /* rival: sem marca locked */
+ drawPlayableCard(mine,mx,cy,cw,ch,now,playableOwned(mine)?1:.6,true);
  fit('vs',W/2,cy,54,46,.97,Math.sin(now/900)*.06,true);
  const hy=top+ch+16;
  hpBar(rx-cw/2,hy,cw,S.duelHpRival,60,'#ff5577','RIVAL HP');
@@ -2133,19 +2326,19 @@ function drawDuel(now){drawBackdrop();buttons.length=0;goal();
  /* PADRAO APROVADO do duelo: o TIPO das cartas duplas envolvidas
     (sigilo coracoes + naipes dos dois lados + slots de gema),
     definido AQUI no duelo — nao na fusao. */
- const mySuit=cardSuit(mine.id)||BRIDE_SUIT[mine.id]||'heart',rvSuit=cardSuit(rival.id)||BRIDE_SUIT[rival.id]||'sword';
+ const mySuit=cardSuit(baseCardId(mine.id))||BRIDE_SUIT[baseCardId(mine.id)]||'heart',rvSuit=cardSuit(rival.id)||BRIDE_SUIT[rival.id]||'sword';
  const suitName=k=>(SUIT_DEFS.find(d=>d[0]===k)||[])[1]||k;
  const suitImg=k=>(SUIT_DEFS.find(d=>d[0]===k)||[])[2];
  const compact=H<820,dty=hy+50;panel(14,dty-28,W-28,62);
  txtFit('DUAL TYPE — 2 characters • 2 universes • 2 seals • 2 suits',W/2,dty-16,10,W-176,'#9be7ff');
- fit(BRIDE_LOGO[rival.id],54,dty-16,62,21,.95,0,false);fit(BRIDE_LOGO[mine.id],W-54,dty-16,62,21,.95,0,false);
+ {const rl=catalogLogo(rival),ml=catalogLogo(mine);if(rl)fit(rl,54,dty-16,62,21,.95,0,false);if(ml)fit(ml,W-54,dty-16,62,21,.95,0,false)}
  fit(suitImg(rvSuit),W/2-118,dty+4,30,30,.98,0,true);
  txtFit('SUIT '+suitName(rvSuit).toUpperCase(),W/2-118,dty+24,9.5,86,'#ff99aa');
  xfit('sigil-heart',W/2,dty+2,116,60,.98,0,true);
  txt('VS',W/2,dty+2,16,'#fff','center',900);
  fit(suitImg(mySuit),W/2+118,dty+4,30,30,.98,0,true);
  txtFit('SUIT '+suitName(mySuit).toUpperCase(),W/2+118,dty+24,9.5,86,'#ffd700');
- const mslots=cardSlots(mine.id);
+ const mslots=cardSlots(baseCardId(mine.id));
  for(let i=0;i<5;i++){const gx=W/2-52+i*26,gy=dty+24;
   ctx.beginPath();ctx.arc(gx,gy,10,0,6.29);ctx.fillStyle='rgba(0,0,0,.72)';ctx.fill();
   ctx.strokeStyle=mslots[i]?'#ffd700':'rgba(255,215,0,.45)';ctx.lineWidth=1.6;ctx.stroke();
@@ -2200,7 +2393,7 @@ function newBattle(){S.battleId++;S.hpMine=100;S.hpRival=100;
 function rivalAnswer(id){S.battleBusy=true;S.turn='rival';
  setTimeout(()=>{if(id!==S.battleId||S.battleOver)return;
   if(S.rivalPlayed.length<3){const c=S.rivalPlayed.length;
-   S.rivalPlayed.push({c,card:(c+1)%4,born:performance.now()})}
+   S.rivalPlayed.push({c,cardId:S.rivalHandIds[c%S.rivalHandIds.length],card:BRIDES.findIndex(b=>b.id===S.rivalHandIds[c%S.rivalHandIds.length]),born:performance.now()})}
   S.hpMine=Math.max(0,S.hpMine-6);S.shake=Math.max(S.shake,.26);
   shockwave(W/2,H-300,'#ff5577',120,4);
   floaters.push({x:W/2,y:H-280,s:'-6 YOUR HP',life:1,size:20,color:'#ff8fab'});
@@ -2211,12 +2404,14 @@ function playCard(handIdx,col){if(S.battleOver){S.battleMsg='Battle over — tap
  if(S.battleBusy||S.used.includes(handIdx)||S.played.some(p=>p.c===col))return false;
  if(S.diceAnim>0){S.battleMsg='🎲 Dice is rolling — wait for the result';return false}
  if(S.mana<2){S.lastAction='Not enough mana';S.battleMsg='Not enough mana (play costs 2) — roll the dice or PASS';return false}
- S.used.push(handIdx);S.played.push({c:col,card:S.hand[handIdx],born:performance.now(),fromX:40+handIdx*90,fromY:H-150});
+ ensureLoadout();const chosen=catalogById(S.handIds[handIdx]);
+ if(!playableOwned(chosen)){S.battleMsg='Locked cards cannot fight — tap HAND and choose an owned card';return false}
+ S.used.push(handIdx);S.played.push({c:col,cardId:chosen.id,card:BRIDES.findIndex(b=>b.id===chosen.id),born:performance.now(),fromX:40+handIdx*90,fromY:H-150});
  S.mana=Math.max(0,S.mana-2);S.selected=-1;
  const id=S.battleId,final=1+Math.floor(Math.random()*6);
  const imbued=Object.values(P&&P.cardGems||{}).reduce((a,slots)=>a+(slots||[]).filter(Boolean).length,0);
- const enchBonus=(P&&P.cardEnchants&&P.cardEnchants[BRIDES[S.hand[handIdx]].id])?3:0;
- const lv=brideLv(BRIDES[S.hand[handIdx]]);
+ const enchBonus=(P&&P.cardEnchants&&P.cardEnchants[chosen.id])?3:0;
+ const lv=playableLevel(chosen);
  S.battleMsg='🎲 Rolling the dice for damage…';S.lastAction='Card played — dice rolling';
  startDiceRoll(final,'battle-damage',d=>{if(id!==S.battleId||S.battleOver)return;
   const dmg=8+d+S.dualPower+imbued*2+lv+enchBonus;
@@ -2234,7 +2429,7 @@ function boardAttack(){if(S.battleOver){S.battleMsg='Battle over — tap NEW BAT
  S.mana=Math.max(0,S.mana-2);const id=S.battleId;
  const final=1+Math.floor(Math.random()*6);
  const imbued=Object.values(P&&P.cardGems||{}).reduce((a,slots)=>a+(slots||[]).filter(Boolean).length,0);
- const boardLv=S.played.reduce((a,p)=>a+brideLv(BRIDES[p.card]),0);
+ const boardLv=S.played.reduce((a,p)=>a+playableLevel(catalogById(p.cardId)),0);
  S.battleMsg='⚔ Board attack — rolling the dice…';
  startDiceRoll(final,'battle-board',d=>{if(id!==S.battleId||S.battleOver)return;
   const dmg=6+d+S.dualPower+S.played.length*2+imbued*2+Math.floor(boardLv/2);
@@ -2280,6 +2475,7 @@ function drawBattle(now){drawBackdrop();buttons.length=0;goal();
  txt(`Round ${S.round} of 10`,W-64,104,11.5,'#ffe98a','right');
  button('newBattle','↻ RESTART',16,112,104,32,11);
  button('queue','MULTIPLAYER ▶',132,112,168,32,11);
+ button('battleHand','✋ HAND',308,112,Math.max(76,W-324),32,11);
  /* opponent panel (template top) */
  rr(12,150,W-24,44,14,'rgba(20,4,14,.82)','#ff5577');
  xfit('ui-battle-panel-opponent',W/2,172,(W-24)*.96,44,.35);
@@ -2299,7 +2495,7 @@ function drawBattle(now){drawBackdrop();buttons.length=0;goal();
    const fx=p.fromX??x+cw/2,fy=p.fromY??y+ch/2,px=lerp(fx,x+cw/2,e),py=lerp(fy,y+ch/2+8,e),sc=.55+.45*e;
    const lunge=(r&&now-p.born>620&&now-p.born<980)?Math.sin((now-p.born-620)/360*Math.PI)*-16:0;
    if(t<1&&!reduced&&Math.random()<DT*30)sparkle(px,py+lunge,2,r?'#ffd700':'#ff8fab');
-   drawCompleteCard(BRIDES[p.card],px,py+lunge,(cw-6)*sc,(ch-4)*sc,now,1,true,!!r)}
+   drawPlayableCard(catalogById(p.cardId)||BRIDES[p.card],px,py+lunge,(cw-6)*sc,(ch-4)*sc,now,1,!!r)}
   else{txt('+',x+cw/2,y+ch/2-6,24,'rgba(255,233,138,.55)','center',900);
    txt(r?'YOUR AREA':'empty',x+cw/2,y+ch/2+16,9.5,'rgba(255,255,255,.65)')}}
  /* VS + turn banner (template centre) */
@@ -2320,13 +2516,13 @@ function drawBattle(now){drawBackdrop();buttons.length=0;goal();
  buttons.push({id:'rollDice',x:W-112,y:oy-52,w:100,h:100});
  /* hand (template bottom) */
  const hy=oy+58,hw=(W-40)/4;
- txt('✋ YOUR HAND — tap = select • 2 taps = BIG',16,hy-8,11,'#ffe98a','left',900);
- S.hand.forEach((card,i)=>{const x=12+i*(hw+5),used=S.used.includes(i);
+ txt('✋ YOUR HAND — owned cards • tap = select • HAND = change',16,hy-8,11,'#ffe98a','left',900);
+ ensureLoadout();S.handIds.forEach((cardId,i)=>{const card=catalogById(cardId),x=12+i*(hw+5),used=S.used.includes(i);
   const bob=reduced||used?0:Math.sin(now/520+i*1.35)*4;
   const lift=(S.selected===i?-16:0)+bob;
   if(S.selected===i)glowBorder(now,x-3,hy+lift-3,hw+6,124,12);
   rr(x,hy+lift,hw,118,10,'rgba(0,0,0,.78)',S.selected===i?'#ffd700':'#888');
-  drawCompleteCard(BRIDES[card],x+hw/2,hy+59+lift,hw-2,116,now,used?.3:1,true);
+  drawPlayableCard(card,x+hw/2,hy+59+lift,hw-2,116,now,used?.3:(playableOwned(card)?1:.55),true);
   ctx.beginPath();ctx.arc(x+13,hy+lift+13,11,0,6.29);ctx.fillStyle='#1457d9';ctx.fill();
   ctx.strokeStyle='#9be7ff';ctx.stroke();txt('2',x+13,hy+lift+13,12,'#fff','center',900);
   if(used)txt('PLAYED',x+hw/2,hy+59,11,'#ffd700');
@@ -2745,7 +2941,7 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
   const bwS=(contentW-16)/2;
   button('summonEnvelopes',summonArm==='envelopes'?'CONFIRM — 3 ENVELOPES':'SUMMON — 3 ENVELOPES',16,512,bwS,46,11);
   button('summonBoost',summonArm==='boost'?'CONFIRM — 10 BOOST':'SUMMON — 10 BOOST',24+bwS,512,bwS,46,11);
-  button('rewardAdSummon',adConfigured()?'🎬 WATCH AD — +1 SUMMON TOKEN':'🎬 WATCH AD — +1 SUMMON TOKEN • COMING SOON',16,566,contentW-8,38,11);
+  button('rewardAdSummon',adConfigured()?'🎬 WATCH AD • OPTIONAL +1 SUMMON TOKEN':'🎬 WATCH AD • OPTIONAL +1 SUMMON TOKEN • SOON',16,566,contentW-8,38,11);
   button('summonToken',summonArm==='token'?'CONFIRM SUMMON — 1 TOKEN':'SUMMON — 1 TOKEN',16,612,contentW-8,40,11);
   centerTxt('Tap twice to confirm • status LV 1 • evolve in ALBUM',666,10.5,'#ccc')}
  else if(morePanel==='envelopes'){centerTxt('✉ GOLD ENVELOPES — OPEN & WIN',152,16,'#ffd700',900);
@@ -2777,9 +2973,9 @@ function drawMore(now){drawBackdrop();buttons.length=0;goal();
    button('buy'+i,'BUY ⭐',16+contentW-96,y+9,88,38,13)});
   {const ay=178+Math.max(1,SHOP.length)*62+4;panel(16,ay,contentW,52);
    const bwA=(contentW-24)/2;
-   button('rewardAdBoostShop',adConfigured()?'🎬 AD — +1 BOOST':'🎬 AD +1 BOOST • SOON',24,ay+6,bwA,28,10.5);
-   button('rewardAdGem',adConfigured()?'🎬 AD — +1 GEM':'🎬 AD +1 GEM • SOON',32+bwA,ay+6,bwA,28,10.5);
-   centerTxt('Optional reward ad — never final cards',ay+44,9.5,'#9be7ff')}
+   button('rewardAdBoostShop',adConfigured()?'🎬 WATCH AD • OPTIONAL +1 BOOST':'🎬 WATCH AD • OPTIONAL +1 BOOST • SOON',24,ay+6,bwA,28,10.5);
+   button('rewardAdGem',adConfigured()?'🎬 WATCH AD • OPTIONAL +1 GEM':'🎬 WATCH AD • OPTIONAL +1 GEM • SOON',32+bwA,ay+6,bwA,28,10.5);
+   centerTxt('Optional only • credited after completed ad • never final cards',ay+44,9.5,'#9be7ff')}
   if(SHOP.length)centerTxt(S.shopStatus,178+SHOP.length*62+66,10,'#eee');
   /* STATUS: proximas compras possiveis (saldo, pronto/faltante, taps) */
   {const sy=178+Math.max(1,SHOP.length)*62+76,cr=Math.floor(S.credits),nc=nextLockedCard(),
@@ -2892,8 +3088,8 @@ function drawInventory(now){if(!invOpen)return;
  txtFit(`Cards owned ${owned}/${CATALOG.length} • 🔓 locked ${lockedN} • fused ${(P.fusedCards||[]).length}`,cxP,y+42,11,pw-24,'#ffe98a');
  txtFit(`💎 gems bag ${gemBag} + in cards ${gemSock} • runes ${P.runes} • ✉ envelopes ${P.envelopes} • ❤ Heart Boost ×${S.boost}`,cxP,y+58,10.5,pw-24,'#9be7ff');
  txtFit(`Eligible: ✨ enchant ${enchElig} • 💎 slots ${gemElig} • ❤ Boost ${boostElig}`,cxP,y+74,10.5,pw-24,'#c792ff');
- const cats=['ALL','WEDDINGS','SERIES','MOVIES','MARVEL','STREET','GAMES','JOJO','JUJUTSU','MAX','FOLLOWER'];
- const catMatch=c=>catSel==='ALL'?true:catSel==='MARVEL'?(c.world||'').includes('Marvel')
+ const cats=['ALL','WEDDINGS','SERIES','MOVIES','MARVEL','STREET','GAMES','JOJO','JUJUTSU','FOLLOWER'];
+ const catMatch=c=>catSel==='ALL'?c.cat!=='MAX':catSel==='MARVEL'?(c.world||'').includes('Marvel')
   :catSel==='STREET'?(c.world||'').includes('Street Fighter')
   :catSel==='FOLLOWER'?!!followerNetForCard(c.id):c.cat===catSel;
  cats.forEach((c,i)=>{const cw=(pw-24)/5,bx=x+12+(i%5)*cw,by=y+84+Math.floor(i/5)*36;
@@ -2918,7 +3114,7 @@ function drawInventory(now){if(!invOpen)return;
      encolhe, nunca corta), status completo legivel na carta pequena:
      SUA/LV/grade, poder/gemas/encantamento, naipe/fusao */
   drawCardFront({id:c.id,name:c.name,img:catImg(c),sub:c.world||'',
-   lv:Math.max(1,lv),owned:isOwned,locked:!isOwned},cx,cy,cardW,ch,now,isOwned?1:.94);
+    lv:c.cat==='MAX'?15:Math.max(1,lv),owned:isOwned,locked:!isOwned,maxComplete:c.cat==='MAX'},cx,cy,cardW,ch,now,isOwned?1:.94);
   if(!isOwned){const price=c.cat==='MAX'?'marry base card':seasonBrideLocked(c)?'🔒 DEC 25':c.cost+' credits';
    const pw2=Math.min(cardW*.92,86);
    rr(cx-pw2/2,cy-ch/2+3,pw2,17,8,'rgba(3,2,10,.88)','#ffd700',1.5);
@@ -2939,6 +3135,10 @@ function drawInventory(now){if(!invOpen)return;
  button('catPrev','◀ PAGE',x+14,btnY,104,42,12);
  button('invClose','CLOSE ✕',cxP-52,btnY,104,42,12);
  button('catNext','PAGE ▶',x+pw-118,btnY,104,42,12)}
+function drawGuideButton(now){const x=W-96,y=74;
+ rr(x,y,38,38,12,'rgba(5,5,12,.9)','#ffd700',2);
+ txt('⋯',x+19,y+20,24,'#ffd700','center',900);
+ buttons.push({id:'guideMenu',x,y,w:38,h:38})}
 function drawHelpButton(now){const x=W-50,y=74,r=19;
  const pulse=!helpSeen&&!reduced?1+Math.sin(now/280)*.12:1;
  ctx.save();ctx.beginPath();ctx.arc(x+r,y+r,r*pulse,0,6.29);
@@ -2970,7 +3170,8 @@ function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=D
  S.energy=Math.min(energyMax(),S.energy+5*DT);if(P)P.energy=S.energy;
  updateFlip();updateDice();processCardTaps();
  ({tap:drawTap,marry:drawMarry,album:drawAlbum,duel:drawDuel,pairs:drawPairs,battle:drawBattle,forge:drawForge,more:drawMore}[scene]||drawTap)(now);
- drawHelpButton(now);drawHelp();drawInventory(now);drawZoom(now);
+ drawGuideButton(now);drawHelpButton(now);drawHelp();drawInventory(now);drawZoom(now);
+ drawGuideMenu(now);drawMemeGuide(now);drawWeddingGuide(now);drawPicker(now);
  drawEnvelopeOverlay(now);drawMpQueue(now);drawRewardToast();drawSeasonPanel(now);
  drawFollowerBanner(now);drawFollowerPanel(now);drawFollowerReveal(now);
  drawParticles();drawBoostOverlay(now);hud();
@@ -3023,11 +3224,11 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='goPairs'){scene='pairs';S.sceneAnim=reduced?1:0;sfx('magic')}
  else if(id.startsWith('taunt'))taunt(+id.slice(5));
  else if(id==='pairAttack')pairAttack();
- else if(id==='pairChange'){S.pairB=(S.pairB+1)%BRIDES.length;if(S.pairB===S.pairA)S.pairB=(S.pairB+1)%BRIDES.length;newPairDuel()}
- else if(id==='pairCycleA'){S.pairA=(S.pairA+1)%BRIDES.length;if(S.pairA===S.pairB)S.pairA=(S.pairA+1)%BRIDES.length;sfx('tap')}
- else if(id==='pairCycleB'){S.pairB=(S.pairB+1)%BRIDES.length;if(S.pairB===S.pairA)S.pairB=(S.pairB+1)%BRIDES.length;sfx('tap')}
+ else if(id==='pairChange')openPicker('pairA');
+ else if(id==='pairCycleA')openPicker('pairA');
+ else if(id==='pairCycleB')openPicker('pairB');
  else if(id==='duelAttack')duelAttack();
- else if(id==='duelChange'){S.duelCard=(S.duelCard+1)%BRIDES.length;S.albumCard=S.duelCard;newDuel()}
+ else if(id==='duelChange')openPicker('duel');
  else if(id==='zoomPrev')zoomNav(-1);
  else if(id==='zoomNext')zoomNav(1);
  else if(id==='zoomFlip')flipCard();
@@ -3036,6 +3237,25 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='zoomBuy'&&zoom&&zoom.type==='catalog'){buyCatalogCard(zoom.id)}
  else if(id==='zoomGo'&&zoom&&zoom.type==='bride'){const bi=zoom.idx;zoom=null;invOpen=false;S.albumCard=bi;S.brideIdx=bi;S.marryId=BRIDES[bi].id;scene=brideUnlocked(BRIDES[bi])?'album':'marry'}
  else if(id==='zoomMarry'&&zoom&&zoom.type==='catalog'){S.marryId=zoom.id;zoom=null;invOpen=false;scene='marry';sfx('magic')}
+ else if(id==='battleHand')openPicker('battle'+(S.selected>=0?S.selected:0));
+ else if(id==='guideMenu'){guideMenuOpen=true;sfx('magic')}
+ else if(id==='guideMenuClose'){guideMenuOpen=false;sfx('tap')}
+ else if(id==='openMemeGuide'){guideMenuOpen=false;memeGuideOpen=true;sfx('magic')}
+ else if(id==='memeGuideClose'){memeGuideOpen=false;sfx('tap')}
+ else if(id==='memeApprove')voteMeme('approve');
+ else if(id==='memeFreak')voteMeme('freak');
+ else if(id==='memeNext'){memeIdx++;sfx('tap')}
+ else if(id==='memeCards'){memeGuideOpen=false;invOpen=true;catSel='ALL';catPage=0;sfx('magic')}
+ else if(id==='openWeddingGuide'){guideMenuOpen=false;weddingGuideOpen=true;sfx('magic')}
+ else if(id==='weddingGuideClose'){weddingGuideOpen=false;sfx('tap')}
+ else if(id==='weddingOpenMarry'){weddingGuideOpen=false;scene='marry';sfx('magic')}
+ else if(id==='weddingMaxCards'){weddingGuideOpen=false;invOpen=true;catSel='MAX';catPage=0;catDetail='WEDDING MAX GRADE collection';sfx('magic')}
+ else if(id==='pickerClose'){picker=null;sfx('tap')}
+ else if(id==='pickerPrev'&&picker)picker.page=Math.max(0,picker.page-1);
+ else if(id==='pickerNext'&&picker)picker.page++;
+ else if(id.startsWith('pickerFilter-')&&picker){picker.filter=id.slice(13);picker.page=0;sfx('tap')}
+ else if(id==='pickerCards'){picker=null;invOpen=true;catSel='ALL';catPage=0;sfx('magic')}
+ else if(id.startsWith('pickerCard-'))choosePickerCard(id.slice(11));
  else if(id==='newBattle')newBattle();
  else if(id==='rollDice')rollDiceRpg();else if(id==='passTurn')passTurn();else if(id==='playSelected')playSelected();
  else if(id==='queue')queueMultiplayer();else if(id==='mpCancel')mpLeave();else if(id==='mpRoll')mpRoll();
@@ -3067,7 +3287,7 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
   if(c){const bi=BRIDES.findIndex(b=>b.id===c.id);
    zoomChain={key:c.id,n:1,until:performance.now()+3000}; /* clique 1 = ampliado */
    S.flip=0;S.flipTarget=0;S.flipT=1;
-   const zlist=CATALOG.filter(z=>catSel==='ALL'?true:catSel==='MARVEL'?(z.world||'').includes('Marvel'):catSel==='STREET'?(z.world||'').includes('Street Fighter'):catSel==='FOLLOWER'?!!followerNetForCard(z.id):z.cat===catSel).map(z=>z.id);
+   const zlist=CATALOG.filter(z=>catSel==='ALL'?z.cat!=='MAX':catSel==='MARVEL'?(z.world||'').includes('Marvel'):catSel==='STREET'?(z.world||'').includes('Street Fighter'):catSel==='FOLLOWER'?!!followerNetForCard(z.id):z.cat===catSel).map(z=>z.id);
    if(bi>=0){S.albumCard=bi;S.brideIdx=bi;zoom={type:'bride',idx:bi,full:false,list:zlist}}
    else zoom={type:'catalog',id:c.id,full:false,list:zlist};
    catDetail=seasonBrideLocked(c)?seasonBrideMsg(c)+' • visible in catalog':`${c.name} • ${c.world} • ${P.unlocked.includes(c.id)?'OWNED':'LOCKED — visible in catalog'}`}
@@ -3079,12 +3299,19 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='sound'){S.muted=!S.muted;S.lastAction=S.muted?'Sound off':'Sound on';if(!S.muted)sfx('magic')}}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(err){}audioInit();const x=e.clientX,y=e.clientY;
  if(gate!=='ready'){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
-  if(b&&b.id==='openTelegram'){location.href=TELEGRAM_URL;return}
+  if(b&&b.id==='openTelegram'){openTelegramPlay();return}
   if(b&&b.id==='retryBoot'){gate='loading';bootPlayer()}return}
- if(seasonOpen){const b=[...buttons].reverse().find(b=>b.id.startsWith('season')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b)handleButton(b.id);else seasonOpen=false;return}
+ if(picker||guideMenuOpen||memeGuideOpen||weddingGuideOpen){
+   const b=[...buttons].reverse().find(b=>(b.id.startsWith('picker')||b.id.startsWith('guide')||
+    b.id.startsWith('meme')||b.id.startsWith('wedding')||b.id==='openMemeGuide'||b.id==='openWeddingGuide')&&
+    x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+   if(b)handleButton(b.id);return}
+  if(seasonOpen){const b=[...buttons].reverse().find(b=>b.id.startsWith('season')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b)handleButton(b.id);else seasonOpen=false;return}
  if(followerOpen||followerReveal||followerBanner){const b=[...buttons].reverse().find(b=>(b.id==='goFollower'||b.id.startsWith('follower'))&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b)handleButton(b.id);else if(followerBanner&&!followerOpen&&!followerReveal)followerBanner=false;return}
  {const lb=[...buttons].reverse().find(b=>(b.id==='langFan'||b.id.startsWith('lang-'))&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);  if(lb){handleButton(lb.id);return}}
- if(scene!=='tap'&&!zoom&&!invOpen&&!helpOpen&&x>=miniTapBox.x&&x<=miniTapBox.x+miniTapBox.w&&y>=miniTapBox.y&&y<=miniTapBox.y+miniTapBox.h){tapHeart(x,y);return}
+ {const gb=[...buttons].reverse().find(b=>(b.id==='guideMenu'||b.id==='help')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+   if(gb&&!zoom&&!invOpen){handleButton(gb.id);return}}
+  if(scene!=='tap'&&!zoom&&!invOpen&&!helpOpen&&x>=miniTapBox.x&&x<=miniTapBox.x+miniTapBox.w&&y>=miniTapBox.y&&y<=miniTapBox.y+miniTapBox.h){tapHeart(x,y);return}
  if(helpOpen){const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   if(b&&b.id==='helpClose')endTutorial();return}
  if(zoom){const b=[...buttons].reverse().find(b=>b.id.startsWith('zoom')&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
@@ -3114,7 +3341,11 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
   if(y>hy-20&&y<hy+122){const i=clamp(Math.floor((x-12)/(hw+5)),0,3);
    const nowMs=performance.now();
    if(window.__handTap&&window.__handTap.i===i&&nowMs-window.__handTap.t<430){
-    window.__handTap=null;openZoomBride(S.hand[i],false);return}
+    window.__handTap=null;ensureLoadout();const hc=catalogById(S.handIds[i]);
+     const hbi=BRIDES.findIndex(b=>b.id===(hc&&hc.id));
+     if(hbi>=0)openZoomBride(hbi,false);
+     else if(hc){zoom={type:'catalog',id:hc.id,full:false,list:playableCards().map(c=>c.id)};sfx('magic')}
+     return}
    window.__handTap={i,t:nowMs};if(!S.used.includes(i))S.selected=i;return}
   const cw=(bw-32)/3,ch=(bh-52)/2;
   const c=Math.floor((x-bx-8)/(cw+8)),r=Math.floor((y-by-8)/(ch+26));
@@ -3128,7 +3359,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
   celebrate:+S.celebrate.toFixed(2),flipT:S.flipT,shake:+S.shake.toFixed(2)}),
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
- flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,pairAttack,newPairDuel,taunt,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
+ flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,playableCards,playableOwned,playableLevel,playablePower,ensureLoadout,openPicker,choosePickerCard,picker:()=>picker,memeCard,voteMeme,openTelegramPlay,guide:()=>({menu:guideMenuOpen,meme:memeGuideOpen,wedding:weddingGuideOpen}),activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,pairAttack,newPairDuel,taunt,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
  forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,watchRewardAd,adsConfig:()=>JSON.parse(JSON.stringify(ADS_CONFIG)),adConfigured,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,summonCard,summonPreview,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType,season:seasonSnapshot,seasonBrideLocked,catalogLogo,brideLockUntil:()=>BRIDE_LOCK_UNTIL,seasonOpen:()=>seasonOpen,openSeason:()=>{seasonOpen=true},closeSeason:()=>{seasonOpen=false},claimSeason,seasonCountdownAt,follower:followerSnapshot,claimFollower,openFollower:()=>{followerOpen=true},closeFollower:()=>{followerOpen=false},followerOpen:()=>followerOpen,followerBanner:()=>followerBanner};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
