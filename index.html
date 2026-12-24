@@ -1400,10 +1400,14 @@ function drawWeddingGuide(now){if(!weddingGuideOpen)return;
  button('weddingMaxCards','👑 MAX COLLECTION',x+24,y+454,pw-48,50,14);
  button('weddingGuideClose','CLOSE ✕',cx-70,y+ph-58,140,42,12)}
 function openTelegramPlay(){
- try{if(TG&&TG.openTelegramLink){TG.openTelegramLink(TELEGRAM_URL);return true}
-  if(TG&&TG.openLink){TG.openLink(TELEGRAM_URL);return true}}catch(e){}
- const opened=window.open(TELEGRAM_URL,'_blank','noopener,noreferrer');
+ /* telegram-web-app.js cria TG tambem fora do Telegram; so usar a rota
+    nativa com initData real, senao ela pode nao abrir nada no iframe. */
+ if(IS_TG){try{if(TG.openTelegramLink){TG.openTelegramLink(TELEGRAM_URL);return true}
+   if(TG.openLink){TG.openLink(TELEGRAM_URL);return true}}catch(e){}}
+ const opened=window.open(TELEGRAM_URL,'_blank','noopener');
  if(opened)return true;
+ try{const a=document.createElement('a');a.href=TELEGRAM_URL;a.target='_blank';
+  a.rel='noopener noreferrer';document.body.appendChild(a);a.click();a.remove();return true}catch(e){}
  S.lastAction='Telegram link blocked by the browser — open @copieimeupromptbot in Telegram';
  return false}
 
