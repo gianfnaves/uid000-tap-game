@@ -110,7 +110,7 @@ const brideLv=b=>(P&&P.cardLevels&&Math.floor(Number(P.cardLevels[b.id])||0))||0
 const S={boost:0,credits:0,energy:0,taps:0,heartTap:0,combo:0,boostUntil:0,
  flip:0,flipTarget:0,logoSwap:0,logoSwapTarget:0,logoPresent:0,heartKick:0,albumCard:0,
  hand:[0,1,2,3],used:[],selected:-1,played:[],rivalPlayed:[],mana:5,dice:6,diceRoll:0,
- hpMine:100,hpRival:100,celebrate:0,brideIdx:0,marryIdx:0,marryId:'debra',ringAnim:0,fuseA:0,fuseB:1,enchantAnim:0,
+ hpMine:100,hpRival:100,celebrate:0,brideIdx:0,marryIdx:0,marryId:'debra',ringAnim:0,fuseA:0,fuseB:1,forgeCardId:'debra',fuseAId:'debra',fuseBId:'starlight',boostCardId:'debra',enchantAnim:0,
  suits:['heart','gold'],dualName:'Heart + Gold',dualPower:6,
  gems:[{type:'obsidian',n:'Obsidiana',c:'#cfd6e4',img:'gem0'},{type:'sapphire',n:'Safira',c:'#5b8cff',img:'gem1'},
        {type:'ruby',n:'Rubi',c:'#ff5f7a',img:'gem2'},{type:'emerald',n:'Esmeralda',c:'#2fe08c',img:'gem3'},
@@ -692,14 +692,14 @@ function buyEnvelope(){ensureEconomy();
  S.credits-=250;P.envelopes++;toast('+1 GOLD ENVELOPE');sfx('magic');markDirty();
  S.lastAction='Bought 1 gold envelope for 250 credits — tap OPEN';return true}
 const cardSuit=id=>(P&&P.cardSuits&&P.cardSuits[id])||null;
-function acquireSuitForCard(su,bride){ensureEconomy();bride=bride||BRIDES[S.albumCard];
- if(!brideUnlocked(bride)){S.lastAction='Marry '+bride.name+' first — then she acquires a suit';return false}
+function acquireSuitForCard(su,bride){ensureEconomy();bride=catalogById((bride&&bride.id)||S.forgeCardId)||forgeCard();
+ if(!playableOwned(bride)){S.lastAction='Locked cards cannot acquire a suit — unlock '+bride.name+' first';return false}
  if(cardSuit(bride.id)===su){S.lastAction=bride.name+' already has the '+su+' suit';return false}
  if((P.suitTokens[su]||0)>=1)P.suitTokens[su]--;
  else if(S.credits>=200)S.credits-=200;
  else{S.lastAction='Acquire '+su+' suit for '+bride.name+': need 1 token or 200 credits';S.shake=.3;return false}
  P.cardSuits[bride.id]=su;toast(bride.name+' acquired '+su.toUpperCase()+' SUIT');sfx('magic');markDirty();
- S.lastAction=bride.name+' (individual card) now has the '+su+' suit — ready for DUAL fusion';return true}
+ S.lastAction=bride.name+' now has the '+su+' suit — ready for DUAL fusion';return true}
 function buySuit(su){ensureEconomy();
  if(S.credits<200){S.lastAction='Suit token costs 200 credits — you have '+Math.floor(S.credits);S.shake=.3;return false}
  S.credits-=200;P.suitTokens[su]=(P.suitTokens[su]||0)+1;
@@ -1248,6 +1248,18 @@ function playablePower(c){const lv=playableLevel(c);
  return {lv,gems,ench,base:6+lv+gems*2+ench}}
 function playableCards(){return CATALOG.filter(playableOwned)
  .sort((a,b)=>(isMaxCard(a)?1:0)-(isMaxCard(b)?1:0)||playablePower(b).base-playablePower(a).base||a.name.localeCompare(b.name))}
+function saveForgeSelection(){if(!P)return;ensureEconomy();P.forgeSelection={cardId:S.forgeCardId,fuseAId:S.fuseAId,fuseBId:S.fuseBId};markDirty()}
+function ensureForgeSelection(){if(!P)return false;ensureEconomy();const owned=playableCards();if(!owned.length)return false;
+ const ids=owned.map(c=>c.id),saved=P.forgeSelection||{};
+ const pick=(id,fb)=>ids.includes(id)?id:(ids.includes(fb)?fb:ids[0]);
+ S.forgeCardId=pick(S.forgeCardId,pick(saved.cardId,BRIDES[S.albumCard].id));
+ S.fuseAId=pick(S.fuseAId,pick(saved.fuseAId,S.forgeCardId));
+ S.fuseBId=pick(S.fuseBId,pick(saved.fuseBId,ids.find(id=>id!==S.fuseAId)||S.fuseAId));
+ if(S.fuseBId===S.fuseAId&&ids.length>1)S.fuseBId=ids.find(id=>id!==S.fuseAId);
+ S.fuseA=Math.max(0,BRIDES.findIndex(b=>b.id===S.fuseAId));S.fuseB=Math.max(0,BRIDES.findIndex(b=>b.id===S.fuseBId));return true}
+function forgeCard(){ensureForgeSelection();return catalogById(S.forgeCardId)||CATALOG.find(c=>c.id===BRIDES[S.albumCard].id)}
+function fuseCardA(){ensureForgeSelection();return catalogById(S.fuseAId)||forgeCard()}
+function fuseCardB(){ensureForgeSelection();return catalogById(S.fuseBId)||forgeCard()}
 function rivalCards(){return CATALOG.filter(c=>c.cat!=='MAX'&&!seasonBrideLocked(c))}
 function drawPlayableCard(c,cx,cy,w,h,now,alpha=1,lockMark=true){
  if(!c)return false;const bi=BRIDES.findIndex(b=>b.id===c.id);
@@ -1294,13 +1306,16 @@ function openPicker(target){ensureLoadout();
  picker={target,page:0,filter:'ALL'};guideMenuOpen=false;sfx('magic');
  S.lastAction='Choose an owned card from your collection';return true}
 function pickerTitle(){if(!picker)return'';
- return picker.target==='duel'?'CHOOSE DUEL CARD':
+ return picker.target==='forge'?'CHOOSE FORGE / EVOLVE CARD':picker.target==='fuseA'?'CHOOSE FUSION CARD A':picker.target==='fuseB'?'CHOOSE FUSION CARD B':picker.target==='duel'?'CHOOSE DUEL CARD':
   picker.target==='pairA'?'CHOOSE DUO CARD 1':
   picker.target==='pairB'?'CHOOSE DUO CARD 2':
   'CHOOSE BATTLE HAND '+(Number(picker.target.slice(6))+1)+' / 4'}
 function choosePickerCard(id){const c=catalogById(id);
- if(!picker||!playableOwned(c)){S.lastAction='Locked cards cannot fight — unlock it first';S.shake=.3;return false}
- if(picker.target==='duel'){S.duelCardId=id;S.albumCard=Math.max(0,BRIDES.findIndex(b=>b.id===id));newDuel()}
+ if(!picker||!playableOwned(c)){S.lastAction='Locked cards cannot be selected — unlock it first';S.shake=.3;return false}
+ if(picker.target==='forge'){S.forgeCardId=id;saveForgeSelection();scene='forge'}
+ else if(picker.target==='fuseA'||picker.target==='fuseB'){const other=picker.target==='fuseA'?'fuseBId':'fuseAId',mine=picker.target==='fuseA'?'fuseAId':'fuseBId';
+  if(S[other]===id)S[other]=S[mine];S[mine]=id;saveForgeSelection();scene='forge'}
+ else if(picker.target==='duel'){S.duelCardId=id;S.albumCard=Math.max(0,BRIDES.findIndex(b=>b.id===id));newDuel()}
  else if(picker.target==='pairA'||picker.target==='pairB'){
   const slot=picker.target==='pairA'?0:1,other=1-slot;
   if(S.pairIds[other]===id)S.pairIds[other]=S.pairIds[slot];
@@ -1320,7 +1335,7 @@ function drawPicker(now){if(!picker)return;
  rr(x,y,pw,ph,18,'rgba(6,5,16,.99)','#d4af37');glowBorder(now,x,y,pw,ph,18);
  txtFit(pickerTitle(),cx,y+25,16,pw-24,'#ffd700');
  const all=playableCards();
- txtFit('Owned only • every universe • locked cards cannot fight',cx,y+45,10.5,pw-24,'#9be7ff');
+ txtFit('Owned only • every universe • locked cards cannot be selected',cx,y+45,10.5,pw-24,'#9be7ff');
  const filters=['ALL','WEDDINGS','SERIES','GAMES','JOJO','JUJUTSU','MAX'];
  filters.forEach((f,i)=>{const cw=(pw-24)/filters.length,bx=x+12+i*cw,by=y+56;
   rr(bx+1,by,cw-2,30,9,picker.filter===f?'rgba(212,175,55,.55)':'rgba(0,0,0,.65)',
@@ -1447,15 +1462,17 @@ function tapHeart(x=W/2,y=H*.36){if(S.energy<1){S.lastAction='No energy — rege
  if(S.combo>0&&S.combo%25===0)grantReward('COMBO ×'+S.combo,{runes:1});
  if(S.taps>0&&S.taps%250===0)grantReward(S.taps+' TAPS',{envelopes:1});
  S.lastAction=convMsg||'Heart credited';return S.taps}
-function useBoost(){ /* real Heart Boost: level up the album card, cost = current level */
- const b=BRIDES[S.albumCard];
- if(!brideUnlocked(b)){S.lastAction='Marry '+b.name+' first';S.shake=.3;
-  floaters.push({x:W/2,y:H*.3,s:'MARRY FIRST',life:1.1,size:24,color:'#ff8fab'});return false}
- const cost=Math.max(1,brideLv(b));
+function useBoost(){ /* Heart Boost: evolve any owned card, cost = current level */
+ const raw=catalogById(S.forgeCardId);if(raw&&!playableOwned(raw)){S.lastAction='Locked cards cannot evolve — unlock '+raw.name+' first';S.shake=.3;return false}
+ const b=forgeCard();
+ if(!playableOwned(b)){S.lastAction='Locked cards cannot evolve — unlock '+b.name+' first';S.shake=.3;
+  floaters.push({x:W/2,y:H*.3,s:'UNLOCK FIRST',life:1.1,size:24,color:'#ff8fab'});return false}
+ if(isMaxCard(b)){S.lastAction=b.name+' is already 000 MAX GRADE — selectable for fusion, no evolution cost';return false}
+ const cost=Math.max(1,playableLevel(b));
  if(S.boost<cost){S.lastAction=`Need ${cost} Heart Boost to level ${b.name}`;S.shake=.38;sfx('hit');
   floaters.push({x:W/2,y:H*.3,s:`NEED ${cost} BOOST`,life:1.2,size:26,color:'#ff8fab'});return false}
- S.boostFrom=brideLv(b);S.boostCard=S.albumCard;
- S.boost-=cost;P.cardLevels[b.id]=brideLv(b)+1;S.boostTo=P.cardLevels[b.id];
+ S.boostFrom=playableLevel(b);S.boostCard=Math.max(0,BRIDES.findIndex(x=>x.id===b.id));S.boostCardId=b.id;
+ S.boost-=cost;P.cardLevels[b.id]=playableLevel(b)+1;S.boostTo=P.cardLevels[b.id];
  S.boostAnim=reduced?.45:2.45;S.boostStage=0;S.flash=.8;S.shake=.42;
  sfx('boost');shockwave(W/2,H*.4,'#ffd700',300,8);
  burst(W/2,H*.4,54,'spark','#ffe98a');burst(W/2,H*.4,30,'heart');
@@ -1467,7 +1484,7 @@ function useBoost(){ /* real Heart Boost: level up the album card, cost = curren
    frame crossfading to new -> gems orbit and dock -> fireworks -> banner */
 function drawBoostOverlay(now){if(S.boostAnim<=0){S.boostAnim=0;return}
  S.boostAnim-=DT;const total=reduced?.45:2.45,t=clamp(1-S.boostAnim/total,0,1);
- const b=BRIDES[S.boostCard],cx=W/2,cy=H*.42;
+ const b=catalogById(S.boostCardId)||BRIDES[S.boostCard],cx=W/2,cy=H*.42;
  ctx.save();ctx.fillStyle=`rgba(3,1,10,${.62*Math.sin(Math.PI*clamp(t*1.15,0,1))})`;
  ctx.fillRect(0,0,W,H);ctx.restore();
  drawRays(cx,cy,Math.max(W,H)*.66,now,.18,12);
@@ -1482,7 +1499,7 @@ function drawBoostOverlay(now){if(S.boostAnim<=0){S.boostAnim=0;return}
  fit('grade'+gradeIdx(S.boostFrom),cx,cy+lift,cw,ch,1-morph);
  fit('grade'+gradeIdx(S.boostTo),cx,cy+lift,cw,ch,morph);
  const fw=ch*.5625; /* largura real da moldura contida em cw x ch */
- coverInto(ctx,'card'+b.card,cx-fw*.375,cy+lift-ch*.36133,fw*.75,ch*.51758,1,.14,Math.max(2,fw*.018));
+ const bb=BRIDES.find(x=>x.id===b.id);if(bb)coverInto(ctx,'card'+bb.card,cx-fw*.375,cy+lift-ch*.36133,fw*.75,ch*.51758,1,.14,Math.max(2,fw*.018));else drawPlayableCard(b,cx,cy+lift,fw,ch,now,1,false);
  if(morph>0&&morph<1){ctx.save();ctx.globalCompositeOperation='screen';
   ctx.globalAlpha=Math.sin(morph*Math.PI)*.5;ctx.fillStyle='#fff3b0';
   ctx.beginPath();ctx.arc(cx,cy+lift,cw*.62,0,6.29);ctx.fill();ctx.restore()}
@@ -1940,19 +1957,19 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
   19+Math.min(9,S.combo*.3)+Math.sin(now/150)*1.6,'#ffb347','center',900);
  txtFit('TAP TO MARRIED',cx,cy+size/2+30,25,W-90,'#ffd700','center',900,10);
  txtFit(`Taps ${S.taps} • Combo ×${S.combo} • +${tapMult()*(weddingActive()?2:1)} credits/tap`,cx,cy+size/2+58,13,W-40,'#eee','center',800,7);
- const eb=BRIDES[S.albumCard],elv=brideLv(eb),egi=gradeIdx(elv);
+ ensureForgeSelection();const eb=forgeCard(),elv=playableLevel(eb),egi=gradeIdx(elv);
  const ecost=Math.max(1,elv),enext=egi<14?GRADES[egi+1]:null;
  const py=Math.max(cy+size/2+118,H-352)-6;
  button('weddingBoost',weddingActive()?`💍 WEDDING BOOST x2 ACTIVE — ${weddingLeft()}s`:weddingReady()?'💍 WEDDING BOOST x2 for 30s — TAP!':`💍 Wedding recharging ${weddingCdLeft()}s • spend 1 Heart Boost (${S.boost})`,28,py-50,W-56,46,13);
  panel(18,py,W-36,118);
  txtFit('HOW TO EVOLVE',W/2,py+13,12,W-72,'#9be7ff');
- txtFit(brideUnlocked(eb)?`${eb.name}  LV ${elv} ${GRADES[egi][0]}  →  LV ${elv+1} ${enext?enext[0]:'MAX'}`
-   :`${eb.name} is locked — marry her in MARRY`,W/2,py+30,16,W-64,'#fff','center',900,8);
- txtFit(brideUnlocked(eb)?`Cost ${ecost} Boost • You have ${S.boost} • Reward: +1 LV, +1 battle damage`
-   :'Tap MARRY below, then come back to evolve',W/2,py+46,12,W-64,'#ffe98a','center',800,7);
+ txtFit(playableOwned(eb)?`${eb.name}  LV ${elv} ${GRADES[egi][0]}  →  LV ${elv+1} ${enext?enext[0]:'MAX'}`
+   :`${eb.name} is locked — unlock her first`,W/2,py+30,16,W-64,'#fff','center',900,8);
+ txtFit(playableOwned(eb)?`Cost ${ecost} Boost • You have ${S.boost} • Reward: +1 LV, +1 battle damage`
+   :'Unlock a card, then come back to evolve',W/2,py+46,12,W-64,'#ffe98a','center',800,7);
  const nextLvNeed=Math.max(0,180*Math.pow(Math.max(1,S.level),2)-Math.floor(P.totalEarned||0));
  txtFit(`Player LV ${S.level}→${S.level+1}: ${nextLvNeed.toLocaleString()} credits to go (~${Math.ceil(nextLvNeed/Math.max(1,tapMult()))} taps)`,W/2,py+60,11,W-64,'#9be7ff','center',800,7);
- txtFit(S.boost>=ecost&&brideUnlocked(eb)?'Ready: tap UPGRADE below ✓'
+ txtFit(S.boost>=ecost&&playableOwned(eb)&&!isMaxCard(eb)?'Ready: tap UPGRADE below ✓'
    :`Need ${Math.max(0,ecost-S.boost)} more Boost — ${100-S.heartTap} Heart TAP to next`,W/2,py+72,11,W-64,'#ff9ec4','center',800,7);
  {const nc=nextLockedCard(),gainNow=tapMult()*(weddingActive()?2:1);
   txtFit(nc?`NEXT CARD: ${nc.name} • GRADE ${cardTier(nc)} • ${nc.cost} credits`:'NEXT CARD: all catalog cards owned',W/2,py+86,11.5,W-64,'#ffe98a','center',900,7);
@@ -1969,7 +1986,7 @@ function drawTap(now){drawBackdrop();buttons.length=0;goal();
  button('goCards','📚 CARDS',24+2*bw3t,py+142,bw3t,34,11.5,72);
  const bw=W-56,by=H-136;
  statusBar(28,by,bw,22,S.heartTap/100,`HEART TAP ${S.heartTap}/100 — ${100-S.heartTap} taps = +1 Boost`,'#ffb347');
- button('useBoost',brideUnlocked(eb)?`UPGRADE ${eb.name}: LV ${elv}→${elv+1} • COST ${ecost} BOOST`:`MARRY ${eb.name} FIRST`,W/2-165,H-112,330,44,13);
+ button('useBoost',isMaxCard(eb)?`${eb.name} • 000 MAX GRADE`:playableOwned(eb)?`UPGRADE ${eb.name}: LV ${elv}→${elv+1} • COST ${ecost} BOOST`:`UNLOCK ${eb.name} FIRST`,W/2-165,H-112,330,44,13);
  nav()}
 /* ---- MARRY / UNLOCK ----
    Alem dos casais fixos: noivas do catalogo (Lydia..Mitsuri) e TODA
@@ -2556,9 +2573,9 @@ const socketed=t=>{if(!P)return 0;let n=0;
  Object.values(P.cardGems||{}).forEach(slots=>(slots||[]).forEach(g=>{if(g&&g.startsWith(t+'_'))n++}));return n};
 function fuse(){const[a,b]=S.suits;S.dualName=`${a} + ${b}`;S.dualPower=a===b?10:6;S.forgeAnim=1;sfx('magic');
  burst(W/2,H*.3,30,'star');S.lastAction=`Dual suit: ${S.dualName} (+${S.dualPower} battle)`;return S.dualName}
-function fuseCards(){ensureEconomy();const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
+function fuseCards(){ensureEconomy();const rawA=catalogById(S.fuseAId),rawB=catalogById(S.fuseBId);if((rawA&&!playableOwned(rawA))||(rawB&&!playableOwned(rawB))){S.lastAction='Locked cards cannot fuse — both cards must be owned';return false}const A=fuseCardA(),B=fuseCardB();
  if(A.id===B.id){S.lastAction='Pick two different cards to fuse';return false}
- if(!brideUnlocked(A)||!brideUnlocked(B)){S.lastAction='Both cards must be married/unlocked';return false}
+ if(!playableOwned(A)||!playableOwned(B)){S.lastAction='Locked cards cannot fuse — both cards must be owned';return false}
  const id='fused-'+[A.id,B.id].sort().join('-');
  if(P.fusedCards.some(c=>c.id===id)){S.lastAction='Already fused: '+A.name+' + '+B.name;return false}
  const need=[cardSuit(A.id),cardSuit(B.id)]; /* 2 personagens, 2 universos, 2 selos, 2 naipes */
@@ -2566,12 +2583,12 @@ function fuseCards(){ensureEconomy();const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
   S.lastAction=who.name+' has NO suit yet — tap her suit below (ACQUIRE) before DUAL fusion';
   S.shake=.3;floaters.push({x:W/2,y:H*.3,s:who.name.toUpperCase()+' NEEDS A SUIT',life:1.2,size:22,color:'#ff8fab'});return false}
  P.fusedCards.push({id,a:A.id,b:B.id,suits:need.slice(),at:Date.now()});
- if(!P.fusedWith.includes(B.id))P.fusedWith.push(B.id);
+ if(!P.fusedWith.includes(B.id))P.fusedWith.push(B.id);if(!P.fusedWith.includes(A.id))P.fusedWith.push(A.id);
  S.forgeAnim=1;sfx('boost');S.flash=.6;S.shake=.3;celebrate(W/2,H*.3);
  shockwave(W/2,242,'#c792ff',240,6);burst(W/2,242,40,'shard','#c792ff');markDirty();
  S.lastAction=`Card fusion done: ${A.name} + ${B.name} (${need.map(x=>SUIT_NAME[x]).join(' + ')})`;
  grantReward('FUSION',{runes:1});return true}
-function imbuir(slotIdx){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];
+function imbuir(slotIdx){const g=S.gems[S.gemSel],raw=catalogById(S.forgeCardId);if(raw&&!playableOwned(raw)){S.lastAction='Locked cards cannot be imbued — unlock '+raw.name+' first';return false}const card=forgeCard();if(!playableOwned(card)){S.lastAction='Locked cards cannot be imbued — unlock '+card.name+' first';return false}
  if(S.imbuirArm!==1){S.imbuirArm=1;
   S.lastAction=`IMBUIR ${GEM_NAME[g.type]} — tap again to confirm`;return false}
  S.imbuirArm=0;
@@ -2585,7 +2602,7 @@ function imbuir(slotIdx){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];
  S.forgeAnim=1;S.enchantAnim=1;sfx('imbuir');burst(W/2,H*.36,34,'star');
  burst(W/2,H*.36,24,'spark',g.c);shockwave(W/2,H*.36,g.c,170,5);markDirty();
  S.lastAction=`${GEM_NAME[g.type]} IMBUIR +2 POWER — ${card.name}`;return true}
-function desimbuir(slotIdx){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];S.imbuirArm=0;
+function desimbuir(slotIdx){const g=S.gems[S.gemSel],raw=catalogById(S.forgeCardId);if(raw&&!playableOwned(raw)){S.lastAction='Locked cards cannot be changed — unlock '+raw.name+' first';return false}const card=forgeCard();S.imbuirArm=0;if(!playableOwned(card)){S.lastAction='Locked cards cannot be changed — unlock '+card.name+' first';return false}
  const slots=cardSlots(card.id);
  const slot=(slotIdx!=null&&slots[slotIdx])?slotIdx:slots.findIndex(x=>x&&x.startsWith(g.type+'_'));
  if(slot<0){S.lastAction=`${GEM_NAME[g.type]}: NONE — ${card.name}`;return false}
@@ -2595,8 +2612,8 @@ function desimbuir(slotIdx){const g=S.gems[S.gemSel],card=BRIDES[S.albumCard];S.
  P.forgeLog.push({at:Date.now(),action:'remove',card:card.id,gem});
  sfx('magic');markDirty();S.lastAction=`DESIMBUIR ${GEM_NAME[gemTypeOf(gem)]} — back to bag`;return true}
 const ENCHANTS={heart:'heart',gold:'gold',sword:'spades',tool:'clubs'};
-function enchant(pay){ensureEconomy();const card=BRIDES[S.albumCard];
- if(!brideUnlocked(card)){S.lastAction='Marry '+card.name+' first';return false}
+function enchant(pay){ensureEconomy();const raw=catalogById(S.forgeCardId);if(raw&&!playableOwned(raw)){S.lastAction='Locked cards cannot be enchanted — unlock '+raw.name+' first';return false}const card=forgeCard();
+ if(!playableOwned(card)){S.lastAction='Locked cards cannot be enchanted — unlock '+card.name+' first';return false}
  if(P.cardEnchants[card.id]){S.lastAction=card.name+' already enchanted: '+P.cardEnchants[card.id];return false}
  pay=pay||(P.runes>=1?'rune':S.boost>=3?'boost':'credits');
  if(pay==='rune'&&P.runes<1){S.lastAction='Enchant needs 1 RUNE — win DUEL/BATTLE/SIGIL/ENVELOPE';S.shake=.3;return false}
@@ -2617,19 +2634,19 @@ function enchant(pay){ensureEconomy();const card=BRIDES[S.albumCard];
 const GEM_NAME={obsidian:'Obsidian',sapphire:'Sapphire',ruby:'Ruby',emerald:'Emerald',amethyst:'Amethyst'};
 const SUIT_NAME={heart:'Heart',gold:'Gold',sword:'Sword',tool:'Tool'};
 function forgeCardStatus(card){
- const lv=Math.max(1,brideLv(card)),gi=gradeIdx(lv),slots=cardSlots(card.id);
+ const lv=playableLevel(card),gi=gradeIdx(lv),slots=cardSlots(card.id);
  const gemN=slots.filter(Boolean).length,ench=(P&&P.cardEnchants&&P.cardEnchants[card.id])||null;
  const suit=cardSuit(card.id);
  const fused=(P&&P.fusedCards||[]).find(c=>c.a===card.id||c.b===card.id);
  const pid=fused?(fused.a===card.id?fused.b:fused.a):null;
  const partner=pid?((BRIDES.find(b=>b.id===pid)||CATALOG.find(c=>c.id===pid)||{}).name||pid):null;
  return {name:card.name,lv,grade:GRADES[gi][0]+' '+GRADES[gi][1],gemN,ench,suit,partner,
-  power:6+lv+gemN*2+(ench?3:0),unlocked:brideUnlocked(card)}}
+  power:6+lv+gemN*2+(ench?3:0),unlocked:playableOwned(card),max:isMaxCard(card),world:card.world||'',cat:card.cat||''}}
 function forgePreview(){
- const card=BRIDES[S.albumCard],st=forgeCardStatus(card),g=S.gems[S.gemSel];
- const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB],sa=forgeCardStatus(A),sb=forgeCardStatus(B);
+ const card=forgeCard(),st=forgeCardStatus(card),g=S.gems[S.gemSel];
+ const A=fuseCardA(),B=fuseCardB(),sa=forgeCardStatus(A),sb=forgeCardStatus(B);
  const already=(P&&P.fusedCards||[]).some(c=>(c.a===A.id&&c.b===B.id)||(c.a===B.id&&c.b===A.id));
- return {panel:forgePanel,armed:S.forgeArm,card:st,
+ return {panel:forgePanel,armed:S.forgeArm,card:st,evolve:{powerAfter:st.power+(st.max?0:1),lvAfter:st.max?st.lv:st.lv+1,cost:st.max?0:Math.max(1,st.lv),boost:S.boost},
   imbuir:{powerAfter:st.power+(st.gemN<5&&gemCount(g.type)>0?2:0),slotsAfter:Math.min(5,st.gemN+1),
    gain:st.gemN<5&&gemCount(g.type)>0?2:0,cost:0,bag:gemCount(g.type),gem:g.type},
   desimbuir:{powerAfter:st.power-(st.gemN>0?2:0),slotsAfter:Math.max(0,st.gemN-1),
@@ -2642,6 +2659,12 @@ function forgePreviewLines(){
  const pv=forgePreview(),st=pv.card;
  const suitTxt=s=>s?SUIT_NAME[s].toUpperCase():'NO SUIT';
  const fusTxt=p=>p?'FUSED × '+p.toUpperCase():'FUSION: NO';
+ if(forgePanel==='evolve'){const ev=pv.evolve;return [
+   `STATUS PREVIEW — ${st.name}: POWER ${st.power} → ${ev.powerAfter} (+${ev.powerAfter-st.power})`,
+   `LV ${st.lv} ${st.grade} → LV ${ev.lvAfter} • ${st.world} • owned card, every universe`,
+   st.max?'000 MAX GRADE: selectable for fusion • evolution already complete':`COST ${ev.cost} BOOST • you have ${ev.boost} • +1 battle damage`,
+   `${suitTxt(st.suit)} • ${fusTxt(st.partner)} → unchanged`,
+   st.max?'CHANGE CARD to evolve another owned card':ev.boost>=ev.cost?'tap UPGRADE to evolve this owned card':'need '+(ev.cost-ev.boost)+' more Boost — 100 Heart TAP = 1 Boost']}
  if(forgePanel==='gems'){
   const im=pv.imbuir,de=pv.desimbuir;
   return [
@@ -2677,13 +2700,13 @@ function drawForge(now){
  /* faixa direita reservada p/ ? e linguas: abas e proposito terminam antes */
  const availW=W-96,k=clamp((H-360)/500,.74,1);
  const Y=v=>164+(v-164)*k,HH=v=>v*k;
- const panels=[['fusion','1 FUSION'],['gems','2 GEMS'],['enchant','3 ENCHANTING']];
- panels.forEach((pn,i)=>{const w=(availW-24)/3,x=12+i*(w+6);
+ const panels=[['fusion','1 FUSION'],['evolve','2 EVOLVE'],['gems','3 GEMS'],['enchant','4 ENCHANT']];
+ panels.forEach((pn,i)=>{const w=(availW-30)/4,x=12+i*(w+6);
   rr(x,96,w,38,14,forgePanel===pn[0]?'rgba(212,175,55,.42)':'rgba(0,0,0,.68)',
    forgePanel===pn[0]?'#ffd700':'#777');
   txtFit(pn[1],x+w/2,115,13,w-12,forgePanel===pn[0]?'#ffd700':'#ddd');
   buttons.push({id:'forge-'+pn[0],x,y:96,w,h:38})});
- const PURPOSE={fusion:'ANVIL FUSION: 2 married cards become ONE dual card',
+ const PURPOSE={fusion:'ANVIL FUSION: 2 owned cards become ONE dual card',evolve:'EVOLVE: any owned card from every universe',
   gems:'ANVIL: socket a gem into the card — each gem +2 battle damage',
   enchant:'ANVIL RITUAL: enchant the card — +3 battle damage + mist'};
  rr(12,138,availW-12,24,12,'rgba(4,2,12,.72)','#d4af37');
@@ -2694,11 +2717,11 @@ function drawForge(now){
   lines.forEach((ln,i)=>txtFit(ln,W/2,Y(y)+lh*(i+.72),i===0?13:11.5,W-36,
    i===0?'#ffd700':i===lines.length-1?'#7dffb0':'#eaf6ff','center',900,6.5))};
  if(forgePanel==='fusion'){
-  const A=BRIDES[S.fuseA],B=BRIDES[S.fuseB];
+  const A=fuseCardA(),B=fuseCardB();
   const merge=S.forgeAnim>0?Math.sin(clamp(S.forgeAnim,0,1)*Math.PI)*18:0;
   const cw=Math.min(128,W*.30),ch=cw/.5625,cy=Y(272);
-  drawCompleteCard(A,74+merge,cy,cw,ch*k,now,brideUnlocked(A)?1:.45,true);
-  drawCompleteCard(B,W-118-merge,cy,cw,ch*k,now,brideUnlocked(B)?1:.45,true);
+  drawPlayableCard(A,74+merge,cy,cw,ch*k,now,playableOwned(A)?1:.45,true);
+  drawPlayableCard(B,W-118-merge,cy,cw,ch*k,now,playableOwned(B)?1:.45,true);
   drawHalo(W/2-16,cy,52,now,'199,146,255');
   xfit(COMBO_SIGILS[(SUITS.findIndex(x=>x[0]===S.suits[0])*4+SUITS.findIndex(x=>x[0]===S.suits[1]))%COMBO_SIGILS.length],W/2-16,cy,104,104,.5,0,true);
   fit(dragonKey(),W/2-16,cy,76+Math.sin(now/360)*6,56+Math.sin(now/360)*4,.98,
@@ -2722,17 +2745,24 @@ function drawForge(now){
    buttons.push({id:'suit'+i,x,y:Y(458),w:bw4,h:HH(38)});
    button('buySuit'+i,(armedB?'✓ ':'→ ')+B.name,x+2,Y(500),bw4-4,HH(28),10)});
   previewPanel(544,104);
+ }else if(forgePanel==='evolve'){
+  const card=forgeCard(),st=forgeCardStatus(card);
+  drawPlayableCard(card,W/2,Y(272),172,HH(200),now,playableOwned(card)?1:.45,true);
+  previewPanel(402,104);
+  button('forgeChange','CHANGE CARD — OWNED / EVERY UNIVERSE',16,Y(522),W-32,HH(44),12);
+  button('useBoost',st.max?card.name+' • 000 MAX GRADE':'UPGRADE '+card.name+' LV '+(st.lv+1)+' • '+Math.max(1,st.lv)+' BOOST',16,Y(578),W-32,HH(48),13);
+  txtFit('Locked cards cannot evolve • MAX stays in Wedding/MARRY and fuses whole as 000',W/2,Y(646),11,W-36,'#9be7ff');
  }else if(forgePanel==='gems'){
   xfit('anvil-'+S.gems[S.gemSel].type+'-'+S.anvilVar,W/2,Y(382),240,HH(168),.98,0,true);
-  const card=BRIDES[S.albumCard];
-  drawCompleteCard(card,W/2,Y(272),172,HH(200),now,1,true);
+  const card=forgeCard();
+  drawPlayableCard(card,W/2,Y(272),172,HH(200),now,playableOwned(card)?1:.45,true);
   const strike=S.forgeAnim>0?Math.sin(clamp(S.forgeAnim,0,1)*Math.PI):0;
   fit('hammer',W/2+112,Y(312)-strike*24+Math.sin(now/420)*5,54,54,1,-.55+strike*.75,true);
   if(!reduced&&(strike>.85||Math.sin(now/420)>.97)&&Math.random()<.7)sparkle(W/2+84,Y(330),8,'#ffb347');
   const slotW=172;
   for(let i=0;i<5;i++){const gx=W/2-slotW*.315+i*slotW*.1575;
    buttons.push({id:'slot'+i,x:gx-16,y:Y(272)+HH(200)*.235-16,w:32,h:32})}
-  previewPanel(402,104);
+  button('forgeChange','CHANGE CARD',W/2-90,Y(176),180,HH(34),11);previewPanel(402,104);
   rr(10,Y(512),W-20,HH(136),16,'rgba(4,2,12,.72)','#d4af37');
   txtFit('SLOTS 1-5 on the card: tap EMPTY + = IMBUIR • tap FULL = DESIMBUIR',
    W/2,Y(524),11,W-36,'#ffe98a');
@@ -2749,7 +2779,7 @@ function drawForge(now){
   button('imbuir',S.imbuirArm?'CONFIRM IMBUIR':'⚒ IMBUIR ON ANVIL',16,Y(622),bw2,HH(40),11);
   button('desimbuir',S.forgeArm==='desimbuir'?'CONFIRM DESIMBUIR':'DESIMBUIR 100',28+bw2,Y(622),bw2,HH(40),11);
  }else{
-  const card=BRIDES[S.albumCard],ench=P.cardEnchants[card.id];
+  const card=forgeCard(),ench=P.cardEnchants[card.id];
   if(ench||S.enchantAnim>0){mist(now,W/2,Y(268),W*.95,HH(300));
    if(!reduced){ctx.save();ctx.globalCompositeOperation='screen';
     ctx.strokeStyle='rgba(199,146,255,.8)';ctx.lineWidth=2.5;
@@ -2759,7 +2789,7 @@ function drawForge(now){
     ctx.beginPath();ctx.arc(W/2,Y(272),108,0,6.29);ctx.stroke();ctx.restore();
     drawHalo(W/2,Y(272),112,now,'199,146,255')}}
   xfit('anvil-'+S.gems[S.gemSel].type+'-'+S.anvilVar,W/2,Y(402),180,HH(128),.95,0,true);
-  drawCompleteCard(card,W/2,Y(300),150,HH(218),now,brideUnlocked(card)?1:.45,true);
+  drawPlayableCard(card,W/2,Y(300),150,HH(218),now,playableOwned(card)?1:.45,true);button('forgeChange','CHANGE CARD',W/2-90,Y(176),180,HH(34),11);
   ensureEconomy();
   previewPanel(414,104);
   rr(10,Y(524),W-20,HH(124),16,'rgba(4,2,12,.78)','#d4af37');
@@ -3203,14 +3233,14 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='cardPrev'){S.albumCard=(S.albumCard+BRIDES.length-1)%BRIDES.length;S.flip=0;S.flipTarget=0;S.flipT=1}
  else if(id==='cardNext'){S.albumCard=(S.albumCard+1)%BRIDES.length;S.flip=0;S.flipTarget=0;S.flipT=1}
  else if(id==='fuse')fuse();else if(id==='imbuir'){S.forgeArm=S.imbuirArm?'':'imbuir';imbuir()}else if(id==='desimbuir'){if(S.forgeArm!=='desimbuir'){S.forgeArm='desimbuir';S.lastAction='DESIMBUIR — tap again to confirm'}else{S.forgeArm='';desimbuir()}}
- else if(id.startsWith('suit')&&!id.startsWith('suitToken')){if(S.forgeArm!==id){S.forgeArm=id;S.lastAction='ACQUIRE SUIT — tap again to confirm'}else{S.forgeArm='';acquireSuitForCard(SUITS[+id.slice(4)][0],BRIDES[S.fuseA])}}
+ else if(id.startsWith('suit')&&!id.startsWith('suitToken')){if(S.forgeArm!==id){S.forgeArm=id;S.lastAction='ACQUIRE SUIT — tap again to confirm'}else{S.forgeArm='';acquireSuitForCard(SUITS[+id.slice(4)][0],fuseCardA())}}
  else if(id.startsWith('slot')){const si=+id.slice(4);
-  if(cardSlots(BRIDES[S.albumCard].id)[si])desimbuir(si);
+  if(cardSlots(forgeCard().id)[si])desimbuir(si);
   else{S.imbuirArm=1;imbuir(si)}}
  else if(id.startsWith('gem')){S.gemSel=+id.slice(3);S.imbuirArm=0;S.forgeArm='';S.anvilVar=Math.floor(Math.random()*3)}
  else if(id.startsWith('panel-')){morePanel=id.slice(6);if(morePanel==='online')refreshOnline()}
  else if(id==='buyEnvelope')buyEnvelope();
- else if(id.startsWith('buySuit')){if(S.forgeArm!==id){S.forgeArm=id;S.lastAction='ACQUIRE SUIT — tap again to confirm'}else{S.forgeArm='';acquireSuitForCard(SUITS[+id.slice(7)][0],BRIDES[S.fuseB])}}
+ else if(id.startsWith('buySuit')){if(S.forgeArm!==id){S.forgeArm=id;S.lastAction='ACQUIRE SUIT — tap again to confirm'}else{S.forgeArm='';acquireSuitForCard(SUITS[+id.slice(7)][0],fuseCardB())}}
  else if(id==='goSeason'){seasonOpen=true;sfx('magic')}
  else if(id==='seasonClose'){seasonOpen=false;sfx('tap')}
  else if(id.startsWith('seasonClaim-'))claimSeason(id.slice(12));
@@ -3270,8 +3300,8 @@ function handleButton(id){S.btnPress=id;S.btnPressT=performance.now();if(id==='l
  else if(id==='summonEnvelopes'||id==='summonBoost'||id==='summonToken'){
   const pay=id==='summonBoost'?'boost':id==='summonToken'?'token':'envelopes';
   if(summonArm!==pay){summonArm=pay;S.lastAction='SUMMON — tap again to confirm'}else summonCard(pay)}
- else if(id==='fuseA'){S.fuseA=(S.fuseA+1)%BRIDES.length;S.forgeArm=''}
- else if(id==='fuseB'){S.fuseB=(S.fuseB+1)%BRIDES.length;S.forgeArm=''}
+ else if(id==='fuseA'){openPicker('fuseA');S.forgeArm=''}
+ else if(id==='fuseB'){openPicker('fuseB');S.forgeArm=''}else if(id==='forgeChange'){openPicker('forge');S.forgeArm=''}
  else if(id==='bid')bidAuction();
  else if(id==='sigilTap')tapSigil();
  else if(id==='openEnvelope')openEnvelope();
@@ -3364,7 +3394,7 @@ window.__game={state:S,brides:BRIDES,get scene(){return scene},
  audioState:()=>AC?AC.state:'not-created',
  audioLatencyMs:()=>AC?Math.round(((AC.outputLatency||0)+(AC.baseLatency||0))*1000):null,
  flip:flipCard,swapLogos,tapHeart,useBoost,marry,marryList,marryEntry,marryNav,marryOwned,marryDone,playableCards,playableOwned,playableLevel,playablePower,ensureLoadout,openPicker,choosePickerCard,picker:()=>picker,memeCard,voteMeme,openTelegramPlay,guide:()=>({menu:guideMenuOpen,meme:memeGuideOpen,wedding:weddingGuideOpen}),activateWedding,speedWedding,weddingActive,weddingReady,tapMult,energyMax,catalog:()=>CATALOG,playCard,rollDiceRpg,passTurn,playSelected,newBattle,boardAttack,endBattle,fuse,imbuir,desimbuir,duelAttack,newDuel,pairAttack,newPairDuel,taunt,openZoomBride,zoom:()=>zoom,closeZoom:()=>{zoom=null},dice:()=>({shown:S.diceShown,final:S.diceFinal,anim:S.diceAnim,label:S.diceLabel}),
- forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,watchRewardAd,adsConfig:()=>JSON.parse(JSON.stringify(ADS_CONFIG)),adConfigured,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,summonCard,summonPreview,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType,season:seasonSnapshot,seasonBrideLocked,catalogLogo,brideLockUntil:()=>BRIDE_LOCK_UNTIL,seasonOpen:()=>seasonOpen,openSeason:()=>{seasonOpen=true},closeSeason:()=>{seasonOpen=false},claimSeason,seasonCountdownAt,follower:followerSnapshot,claimFollower,openFollower:()=>{followerOpen=true},closeFollower:()=>{followerOpen=false},followerOpen:()=>followerOpen,followerBanner:()=>followerBanner};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ forgeBg:()=>FORGE_BG[S.gems[S.gemSel].type],forgePreview,forgePreviewLines,forgeCard,fuseCardA,fuseCardB,ensureForgeSelection,telegramUrl:()=>TELEGRAM_URL,miniTapBox:()=>({...miniTapBox}),goalBox:()=>({...goalBox}),marryGeom:()=>marryGeom?{...marryGeom}:null,albumGeom:()=>albumGeom?{...albumGeom}:null,size:()=>({W,H}),lockedMarks:()=>lockedMarks.map(m=>({...m})),buttons:()=>buttons.map(b=>({...b})),lang:()=>lang,langPair:()=>langPair,langFan:()=>langFan,setLang,tr,acquireSuitForCard,cardSuit,buyCatalogCard,zoomNav,nextLockedCard,cardTier,tapsToAfford,catSel:()=>catSel,zoomChain:()=>zoomChain,tapSigil,queueMultiplayer,mpRoll,mpLeave,mpWait:()=>mpWait?{...mpWait}:null,fuseCards,enchant,bidAuction,buyStars,watchRewardAd,adsConfig:()=>JSON.parse(JSON.stringify(ADS_CONFIG)),adConfigured,shop:()=>({status:S.shopStatus,busy:shopBusy,products:SHOP.map(p=>p.slice())}),celebrate,handleButton,gate:()=>gate,player:()=>P,openEnvelope,buyEnvelope,summonCard,summonPreview,buySuit,grantReward,ensureEconomy,economy:()=>({envelopes:P?P.envelopes:null,runes:P?P.runes:null,suits:P?{...P.suitTokens}:null,opened:P?P.envelopesOpened:null}),setEnchantType:t=>{enchantType=t},enchantType:()=>enchantType,season:seasonSnapshot,seasonBrideLocked,catalogLogo,brideLockUntil:()=>BRIDE_LOCK_UNTIL,seasonOpen:()=>seasonOpen,openSeason:()=>{seasonOpen=true},closeSeason:()=>{seasonOpen=false},claimSeason,seasonCountdownAt,follower:followerSnapshot,claimFollower,openFollower:()=>{followerOpen=true},closeFollower:()=>{followerOpen=false},followerOpen:()=>followerOpen,followerBanner:()=>followerBanner};if(SELFTEST){const wait=ms=>new Promise(r=>setTimeout(r,ms));
  (async()=>{while(loaded<total)await wait(100);
   await wait(600);
   const out={gate,level:S.level,boost:S.boost,credits:S.credits,
