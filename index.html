@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>UID-000 Tap to Married</title><link rel="icon" href="data:,">
 <style>html,body{margin:0;height:100%;background:#050505;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>
-<body><canvas id="game"></canvas><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://sad.adsgram.ai/js/sad.min.js"></script><script>
+<body><div id="boot" style="color:#ffe98a;font:700 18px system-ui;text-align:center;padding:38vh 20px">Who is UID-000?<br>TAP TO MARRIED<br><span style="font-size:13px">Loading…</span></div><canvas id="game"></canvas><script src="https://telegram.org/js/telegram-web-app.js"></script><script>
 'use strict';
 /* UID-000 — animated canvas game (Game Dev interface, not a landing page).
    Correction pass 22/12: low-latency audio prewarmed on first touch, dt-based
@@ -72,7 +72,7 @@ function watchRewardAd(kind){kind=['envelope','gem','summon'].includes(kind)?kin
  }catch(e){adBusy=false;fail()}
  return true} /* direct Mini App link (bot @copieimeupromptbot) */
 let miniTapBox={x:0,y:0,w:0,h:0};
-const TG=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
+const TG=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;try{if(TG){if(TG.setBackgroundColor)TG.setBackgroundColor('#050505');if(TG.setHeaderColor)TG.setHeaderColor('#050505');if(TG.ready)TG.ready();if(TG.expand)TG.expand()}}catch(e){}
 const IS_TG=!!(TG&&TG.initData);
 const SELFTEST=new URLSearchParams(location.search).has('selftest');
 let W=0,H=0,DPR=1,scene='tap',morePanel='shop',forgePanel='fusion',DT=1/60,STEP=1;
@@ -765,10 +765,10 @@ async function bootPlayer(){
  if(!(TG&&TG.initData&&TG.initDataUnsafe&&TG.initDataUnsafe.user)){
   gate='telegram';gateMsg='Open inside Telegram to play with your real progress.';
   refreshOnline();return}
- try{if(TG.ready)TG.ready();if(TG.expand)TG.expand();
+ try{if(TG.ready)TG.ready();if(TG.expand)TG.expand();const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),8000);
   const uid=TG.initDataUnsafe.user.id;
   const r=await fetch(API+'/player/'+encodeURIComponent(uid),
-   {headers:{'X-Telegram-Init-Data':TG.initData}});
+   {headers:{'X-Telegram-Init-Data':TG.initData},signal:ctl.signal});clearTimeout(to);
   if(!r.ok)throw new Error('HTTP '+r.status);
   const d=await r.json();
   if(!d||!d.state||typeof d.state.credits!=='number')throw new Error('empty save');
@@ -3189,7 +3189,7 @@ function frame(now){DT=clamp((now-lastFrame)/1000,.001,.05);lastFrame=now;STEP=D
   ctx.fillRect(0,0,W,H);ctx.globalAlpha=(1-e)*.9;ctx.fillStyle='#d4af37';
   ctx.fillRect(0,H*e,W,3);ctx.restore()}
  requestAnimationFrame(frame)}
-requestAnimationFrame(frame);bootPlayer();loadShop();
+document.getElementById('boot')?.remove();requestAnimationFrame(frame);bootPlayer();loadShop();
 {const q=new URLSearchParams(location.search);
  if(q.get('scene'))scene=q.get('scene');if(q.get('panel'))morePanel=q.get('panel');
  if(q.get('flip')){S.flip=1;S.flipTarget=1;S.logoPresent=1}
